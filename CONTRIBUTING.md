@@ -136,7 +136,7 @@ required merge check is configured separately in GitHub's branch rules.
 ## Emulator checks
 
 **CI / Emulator (native)** builds each PR's firmware source natively inside the
-published [Split-Flap-Emulator](https://github.com/DrewFerg11/Split-Flap-Emulator)
+published [Split-Flap-Display-Emulator](https://github.com/DrewFerg11/Split-Flap-Display-Emulator)
 container image, without network access. It then runs five scenarios in the
 same image: 8- and 16-module release smoke, MQTT/Home Assistant, time mode
 across a DST change, and date mode across New Year. The job summary lists each result. Reports, serial logs and replays are uploaded
