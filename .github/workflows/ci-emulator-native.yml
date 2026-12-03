@@ -1,12 +1,12 @@
 name: CI / Emulator (native)
 
 # Builds this PR's own firmware source natively inside the published
-# Split-Flap-Emulator image and runs its scenarios strictly (no known-issues
+# Split-Flap-Display-Emulator image and runs its scenarios strictly (no known-issues
 # baseline). Only the image is used: no emulator source checkout, no host
 # toolchain, and no network inside the container.
 # Required on main: a failing scenario blocks the merge (#91 fixed the #54 and
 # #84 failures that kept it non-gating). Details:
-# https://github.com/DrewFerg11/Split-Flap-Emulator/blob/main/docs/firmware-ci.md
+# https://github.com/DrewFerg11/Split-Flap-Display-Emulator/blob/main/docs/firmware-ci.md
 
 on:
   pull_request:
@@ -20,10 +20,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Split-Flap-Emulator v0.2.0 as published by its Release / Tag run. Docker pulls by
+  # Split-Flap-Display-Emulator v0.2.0 as published by its Release / Tag run. Docker pulls by
   # the digest (the tag is only for readers), so the checks change only when this is
   # bumped on purpose: update the tag and digest together.
-  FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-emulator:0.2.0@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
+  FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-display-emulator:0.2.0@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
 
 jobs:
   native:

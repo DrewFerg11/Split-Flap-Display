@@ -219,7 +219,7 @@ jobs:
       - name: Checkout reviewed gate helper
         uses: actions/checkout@v4
         with:
-          repository: DrewFerg11/Split-Flap-Emulator
+          repository: DrewFerg11/Split-Flap-Display-Emulator
           ref: be1705c89858e8ee3974aa5bda33d3c393545b99  # emulator v0.2.0
           path: emulator
           persist-credentials: false
@@ -232,7 +232,7 @@ jobs:
         env:
           # Emulator v0.2.0, pinned by digest (the gate helper accepts only a digest). Update it
           # together with the helper ref above, from the release's recorded publication result.
-          FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-emulator@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
+          FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-display-emulator@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
           RELEASE_VERSION: ${{ github.ref_name }}
           LAYOUT: ${{ matrix.layout }}
           PROBE: ${{ inputs.sim_probe || 'none' }}
@@ -296,7 +296,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: DrewFerg11/Split-Flap-Emulator
+          repository: DrewFerg11/Split-Flap-Display-Emulator
           ref: be1705c89858e8ee3974aa5bda33d3c393545b99  # emulator v0.2.0
           path: emulator
           persist-credentials: false

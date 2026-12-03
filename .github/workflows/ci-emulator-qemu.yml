@@ -1,12 +1,12 @@
 name: CI / Emulator (QEMU nightly)
 
 # Builds main's esp32_n4 factory image the way release.yml does and boots it in
-# the published Split-Flap-Emulator image under QEMU, for both release layouts.
+# the published Split-Flap-Display-Emulator image under QEMU, for both release layouts.
 # The PR check (ci-emulator-native.yml) only builds the source natively; this is
 # the same real-binary check the release gate runs, done ahead of time so a
 # broken main shows up before a tag is pushed. It doesn't gate anything: the
 # release still runs its own strict simulation of the exact image it publishes.
-# Details: https://github.com/DrewFerg11/Split-Flap-Emulator/blob/main/docs/firmware-ci.md
+# Details: https://github.com/DrewFerg11/Split-Flap-Display-Emulator/blob/main/docs/firmware-ci.md
 
 on:
   schedule:
@@ -22,7 +22,7 @@ concurrency:
 
 env:
   # Same emulator as the native check and the release gate. Update all three together.
-  FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-emulator:0.2.0@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
+  FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-display-emulator:0.2.0@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
 
 jobs:
   qemu:
