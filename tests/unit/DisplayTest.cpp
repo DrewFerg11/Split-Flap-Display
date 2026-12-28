@@ -3,6 +3,8 @@
 #include <SplitFlapDisplay.h>
 #include <SplitFlapMqtt.h>
 #include <gtest/gtest.h>
+#include <map>
+#include <vector>
 extern int backgroundCalls;
 class DisplayTest : public testing::Test {
   protected:
@@ -70,7 +72,39 @@ TEST_F(DisplayTest, ReleaseFlagPreservesEnergizedCoils) {
     EXPECT_EQ(module.getPosition(), 7);
     EXPECT_NE(bus.writes.back().bytes, (std::vector<uint8_t>{0xe1, 0xff}));
 }
+// Motors slip when two steps come too close together, which used to happen after a delayed write
+TEST_F(DisplayTest, DelayedWritesNeverShortenTheNextStep) {
+    TwoWire bus;
+    std::map<uint8_t, std::vector<uint64_t>> stepTimes;
+    int writes = 0;
+    bus.onWrite = [&](uint8_t address, uint16_t) {
+        fakeMicros += ++writes % 5 == 0 ? 40000 : 100; // now and then the bus is held up
+        stepTimes[address].push_back(fakeMicros);
+    };
+    SplitFlapModule modules[2] = {{32, 2048, 0, 0, 37, &bus}, {33, 2048, 0, 0, 37, &bus}};
+    for (auto &module : modules) module.init();
+    stepTimes.clear();
+    int targets[2] = {200, 150};
+    // Slow, so that a step takes far longer than the fake clock's 1 ms per reading
+    SplitFlapDisplay::moveModules(modules, 2, targets, 2, true, 2048, 15);
+    const double timePerStep = 60e6 / 2 / 2048;
+    for (auto &[address, times] : stepTimes) {
+        ASSERT_GT(times.size(), 100u);
+        for (size_t i = 1; i < times.size(); ++i) EXPECT_GE(times[i] - times[i - 1], timePerStep) << "step " << i;
+    }
+}
 #ifdef ENABLE_DUAL_I2C
+TEST_F(DisplayTest, BothBusesStepAwayFromWifiAndWire1StaysOnItsOwnCore) {
+    fakeTaskCores.clear();
+    SplitFlapDisplay display(settings);
+    display.init();
+    ASSERT_EQ(fakeTaskCores.size(), 1u);
+    const int wire1Core = fakeTaskCores.begin()->second;
+    display.writeStringDual("A", "BCDE", 15, true);
+    EXPECT_EQ(fakeTaskCores.at("bus1Move"), 1);
+    EXPECT_EQ(fakeTaskCores.at("bus2Move"), 1);
+    EXPECT_EQ(fakeTaskCores.at("bus2Move"), wire1Core); // or transfers can be lost (#89)
+}
 TEST_F(DisplayTest, RowsUseIndependentWidthsAndBuses) {
     SplitFlapDisplay display(settings);
     SplitFlapMqtt mqtt;

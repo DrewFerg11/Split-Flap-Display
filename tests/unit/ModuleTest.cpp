@@ -144,6 +144,31 @@ TEST_F(DrumTest, ManyShortMovesLoseNoSteps) {
     for (int i = 0; i < 100; ++i) move(m, 900); // idle while other modules move
     EXPECT_EQ(actual(), before + 100);
 }
+TEST_F(DrumTest, WriteCountsAsFailedOnlyAfterThreeAttempts) {
+    auto m = makeModule();
+    bus.failNextWrites = 2;
+    m.start();
+    EXPECT_FALSE(m.getHasErrored());
+    bus.failNextWrites = 3;
+    m.start();
+    EXPECT_TRUE(m.getHasErrored());
+}
+TEST_F(DrumTest, SettlingOntoTheMagnetWhileStoppedIsCorrected) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 720);      // just short of the magnet, at 730
+    drum = MAGNET + 1; // released, the drum rolls on to it
+    move(m, 800);      // short, so that a missed magnet isn't noticed on the way
+    EXPECT_NEAR(actual(), 800, 4);
+}
+TEST_F(DrumTest, DrumTurnedByHandOntoTheMagnetIsHomedAgain) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 900);
+    drum = MAGNET + 10;
+    move(m, 1200);
+    EXPECT_NEAR(actual(), 1200, 2);
+}
 TEST_F(DrumTest, LostStepsAreCorrectedAtTheMagnet) {
     auto m = makeModule();
     m.requestHoming();
