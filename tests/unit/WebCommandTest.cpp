@@ -1,8 +1,10 @@
 #include "Configuration.h"
 
 #include <SplitFlapWebServer.h>
+#include <atomic>
 #include <gtest/gtest.h>
 #include <memory>
+#include <thread>
 class WebCommandTest : public testing::Test {
   protected:
     JsonSettings settings = configuration("config");
@@ -116,4 +118,23 @@ TEST_F(WebCommandTest, DualRowCommandPreservesEachRow) {
     EXPECT_EQ(web->getMode(), 7);
     EXPECT_STREQ(web->getDualRow1String().c_str(), "TOP");
     EXPECT_STREQ(web->getDualRow2String().c_str(), "BOTTOM");
+}
+// The web server's task and the main loop use the rows at the same time
+TEST_F(WebCommandTest, DualRowsAreNeverReadFromTwoDifferentMessages) {
+    const char *first = R"({"mode":"dual-single","row1":"AAAAAAAA","row2":"AAAAAAAA"})";
+    const char *second = R"({"mode":"dual-single","row1":"BBBBBBBB","row2":"BBBBBBBB"})";
+    request("/text", first);
+    std::atomic<bool> done{false};
+    std::thread sender([&] {
+        for (int i = 0; i < 3000; ++i) request("/text", i % 2 ? first : second);
+        done = true;
+    });
+    int mixed = 0;
+    while (! done) {
+        String row1, row2;
+        web->getDualRows(row1, row2);
+        if (std::string(row1.c_str()) != row2.c_str()) ++mixed;
+    }
+    sender.join();
+    EXPECT_EQ(mixed, 0);
 }
