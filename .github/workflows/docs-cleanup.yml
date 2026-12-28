@@ -2,6 +2,11 @@ name: Docs / Cleanup Preview
 
 on:
   delete:
+  # Pull-request previews are published as preview/<number>-merge: docs-deploy.yml names the
+  # folder after github.ref_name, which is "<number>/merge" for a pull_request event. A branch
+  # deletion never matches that name, so remove the folder when the PR closes instead.
+  pull_request:
+    types: [closed]
 
 permissions:
   contents: write
@@ -10,7 +15,13 @@ jobs:
   cleanup:
     name: Remove preview folder
     runs-on: ubuntu-latest
-    if: github.event.ref_type == 'branch' && (startsWith(github.event.ref, 'docs/') || startsWith(github.event.ref, 'feature/'))
+    # Fork PRs never get a preview (docs-deploy.yml only deploys internal refs) and only have a
+    # read-only token, so skip them.
+    if: >-
+      (github.event_name == 'delete' && github.event.ref_type == 'branch' &&
+        (startsWith(github.event.ref, 'docs/') || startsWith(github.event.ref, 'feature/')))
+      || (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository)
     steps:
       - name: Checkout gh-pages branch
         uses: actions/checkout@v4
@@ -19,16 +30,36 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Delete preview folder
+        # Event values go through env, never straight into the script: branch names are not trusted.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH_REF: ${{ github.event.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          SAFE_BRANCH=$(echo "${{ github.event.ref }}" | sed 's/[^a-zA-Z0-9._-]/-/g')
-          PREVIEW_DIR="preview/${SAFE_BRANCH}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            PREVIEW_DIR="preview/${PR_NUMBER}-merge"
+            REASON="closed PR #${PR_NUMBER}"
+          else
+            SAFE_BRANCH=$(echo "$BRANCH_REF" | sed 's/[^a-zA-Z0-9._-]/-/g')
+            PREVIEW_DIR="preview/${SAFE_BRANCH}"
+            REASON="deleted branch ${BRANCH_REF}"
+          fi
 
           if [ -d "$PREVIEW_DIR" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git rm -rf "$PREVIEW_DIR"
-            git commit -m "Cleanup preview for deleted branch ${{ github.event.ref }}"
-            git push
+            git commit -m "Cleanup preview for ${REASON}"
+            # docs-deploy.yml and the badge updates also push to gh-pages, so retry a lost race.
+            pushed=0
+            for attempt in 1 2 3; do
+              if git push; then
+                pushed=1
+                break
+              fi
+              git pull --rebase origin gh-pages
+            done
+            [ "$pushed" = 1 ] || { echo "::error::Could not push the cleanup of $PREVIEW_DIR"; exit 1; }
             echo "Removed $PREVIEW_DIR"
           else
             echo "No preview found at $PREVIEW_DIR, nothing to clean up"
