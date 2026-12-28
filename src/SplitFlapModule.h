@@ -32,6 +32,15 @@ class SplitFlapModule {
 
     bool getHasErrored() const { return hasErrored; }
 
+    // A move: beginMove() once, then advance() per step while isMoving(). These watch the
+    // magnet while turning and correct the position and remaining distance.
+    void beginMove(int targetPosition);
+    void advance();
+    bool isMoving() const { return stepsRemaining > 0; }
+    unsigned long getLastStepMicros() const { return lastStepMicros; }
+    // The next move finds the magnet first
+    void requestHoming() { homingRequired = true; }
+
     static const char StandardChars[37];
     static const char ExtendedChars[48];
 
@@ -53,6 +62,21 @@ class SplitFlapModule {
     int charPositions[48];          // support up to 48 characters
     int numChars;                   // current number of characters
     int charSetSize;
+
+    // False if the read failed
+    bool readSensor(bool &detected);
+    void pollMagnet();
+    void onMagnetEdge();
+    int wrap(int value) const { return ((value % stepsPerRot) + stepsPerRot) % stepsPerRot; }
+
+    unsigned long lastStepMicros = 0;
+    int target = 0;              // where the current move ends
+    int stepsRemaining = 0;      // steps left in the current move
+    int stepsSinceEdge = 0;      // steps since the magnet was last seen
+    int stepsSincePoll = 0;      // steps since the sensor was last read
+    int sensorOffSteps = 0;      // how long the sensor has been off; an edge needs a clean run
+    bool homingRequired = false; // position unknown: find the magnet before going to target
+    bool homed = false;          // position has been set from the magnet
 };
 
 // //PINs on the PCF8575 Board

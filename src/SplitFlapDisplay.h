@@ -57,9 +57,9 @@ class SplitFlapDisplay {
   private:
     JsonSettings &settings;
 
-    static bool checkAllFalse(bool array[], int size);
     static void stopMotors(SplitFlapModule *mods, int count);
     static void startMotors(SplitFlapModule *mods, int count);
+    void requestHomingAll();
     void configI2cModules();
     void scanI2cModules();
 
