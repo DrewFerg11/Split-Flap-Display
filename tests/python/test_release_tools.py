@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "build" / "scripts"
+APP_SLOTS = [0x10000, 0x190000]  # an app-only update must write both OTA slots
 
 
 def load(name):
@@ -28,23 +29,23 @@ class ReleaseManifestTest(unittest.TestCase):
 
     def test_factory_and_app_offsets_and_names(self):
         factory = self.manifest.build_manifest(
-            "v1.4.1", "https://example.test/releases/", "factory", 0
+            "v1.4.1", "https://example.test/releases/", "factory", [0]
         )
         app = self.manifest.build_manifest(
-            "v1.4.1", "https://example.test/releases", "app", 0x10000
+            "v1.4.1", "https://example.test/releases", "app", APP_SLOTS
         )
         self.assertEqual(factory["version"], "v1.4.1")
         self.assertEqual(
             {b["chipFamily"] for b in factory["builds"]},
             {"ESP32", "ESP32-C3", "ESP32-S3"},
         )
-        for image, suffix, offset in [(factory, "factory", 0), (app, "app", 0x10000)]:
+        for image, suffix, offsets in [(factory, "factory", [0]), (app, "app", APP_SLOTS)]:
             self.assertEqual(len(image["builds"]), 3)
             for build in image["builds"]:
-                part = build["parts"][0]
-                self.assertEqual(part["offset"], offset)
-                self.assertTrue(part["path"].endswith("-v1.4.1-" + suffix + ".bin"))
-                self.assertNotIn("releases//", part["path"])
+                self.assertEqual([p["offset"] for p in build["parts"]], offsets)
+                for part in build["parts"]:
+                    self.assertTrue(part["path"].endswith("-v1.4.1-" + suffix + ".bin"))
+                    self.assertNotIn("releases//", part["path"])
 
     def test_unreleased_board_is_excluded(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -59,7 +60,7 @@ class ReleaseManifestTest(unittest.TestCase):
             )
             with patch.object(self.manifest, "BOARDS_JSON", str(path)):
                 builds = self.manifest.build_manifest(
-                    "v1.4.1-rc.1", "https://example.test", "app", 0x10000
+                    "v1.4.1-rc.1", "https://example.test", "app", APP_SLOTS
                 )["builds"]
             self.assertEqual(len(builds), 1)
             self.assertEqual(
@@ -73,9 +74,20 @@ class ReleaseManifestTest(unittest.TestCase):
             ["generate_manifest.py", "v1.4.1", "https://example.test", directory],
         ), contextlib.redirect_stdout(io.StringIO()):
             self.manifest.main()
-            for name, offset in [("manifest.json", 0), ("manifest-app.json", 0x10000)]:
+            for name, offsets in [("manifest.json", [0]), ("manifest-app.json", APP_SLOTS)]:
                 document = json.loads((Path(directory) / name).read_text())
-                self.assertEqual(document["builds"][0]["parts"][0]["offset"], offset)
+                parts = document["builds"][0]["parts"]
+                self.assertEqual([part["offset"] for part in parts], offsets)
+
+    def test_app_offsets_match_the_partition_table(self):
+        rows = [
+            [field.strip() for field in line.split(",")]
+            for line in (ROOT / "partitions_4MB.csv").read_text().splitlines()
+            if line and not line.startswith("#")
+        ]
+        slots = [int(row[3], 16) for row in rows if row[1] == "app"]
+        self.assertEqual(slots, APP_SLOTS)
+        self.assertEqual(self.manifest.OTA_APP_OFFSETS, APP_SLOTS)
 
 
 class BuildEnvironment:
