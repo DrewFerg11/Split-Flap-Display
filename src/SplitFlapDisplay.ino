@@ -393,19 +393,17 @@ void dualSingleInputMode() {
 
 void dualMultiInputMode() {
     if (millis() - webServer.getLastSwitchMultiTime() > webServer.getMultiWordDelay()) {
-        String userInput = webServer.getMultiInputString();
-        int idx = webServer.getMultiWordCurrentIndex();
+        String userInput;
+        int idx, numWords;
+        webServer.takeDualWords(userInput, idx, numWords);
         String row1 = extractFromCSV(userInput, idx);
-        String row2 = (idx + 1 < webServer.getNumMultiWords()) ? extractFromCSV(userInput, idx + 1) : "";
+        String row2 = (idx + 1 < numWords) ? extractFromCSV(userInput, idx + 1) : "";
         String combined = row1 + "|" + row2;
         if (combined != webServer.getWrittenString()) {
             display.writeStringDual(row1, row2, MAX_RPM, webServer.getCentering());
             webServer.setWrittenString(combined);
         }
         webServer.setLastSwitchMultiTime(millis());
-        int nextIdx = idx + 2;
-        if (nextIdx >= webServer.getNumMultiWords()) nextIdx = 0;
-        webServer.setMultiWordCurrentIndex(nextIdx);
     }
 }
 #endif

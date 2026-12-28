@@ -65,14 +65,21 @@ class SplitFlapWebServer {
     int getDateCheckInterval() { return checkDateInterval; }
 
     // Mode 7, Dual Single / Mode 8, Dual Multi
-    String getDualRow1String() const { return dualRow1String; }
-    String getDualRow2String() const { return dualRow2String; }
     // Both rows of one message. The web server's task sets them while the main loop reads, so
     // reading them one at a time could pair a new row 1 with the old row 2.
     void getDualRows(String &row1, String &row2) {
         std::lock_guard<std::mutex> guard(dualRowsLock);
         row1 = dualRow1String;
         row2 = dualRow2String;
+    }
+    // The word list and which pair to show, moving on to the next pair. All under the lock, so a
+    // new list can't be paired with the old one's length or position.
+    void takeDualWords(String &words, int &index, int &count) {
+        std::lock_guard<std::mutex> guard(dualRowsLock);
+        words = multiInputString;
+        index = multiWordCurrentIndex;
+        count = numMultiWords;
+        multiWordCurrentIndex = (index + 2 < count) ? index + 2 : 0;
     }
 
     // Mode 9, Accuracy Test

@@ -81,6 +81,21 @@ TEST_F(SketchBehaviorTest, OddDualWordListBlanksTheMissingSecondRowAndWraps) {
     EXPECT_EQ(display.row2, "");
     EXPECT_EQ(webServer.wordIndex, 0);
 }
+TEST_F(SketchBehaviorTest, DualWordListSentDuringAMoveStartsFromItsFirstWord) {
+    webServer.multiple = "ONE,TWO,THREE,FOUR";
+    webServer.words = 4;
+    display.duringMove = [] {
+        webServer.multiple = "FIVE,SIX,SEVEN,EIGHT";
+        webServer.wordIndex = 0;
+    };
+    fakeMillis = 1001;
+    dualMultiInputMode();
+    display.duringMove = nullptr;
+    fakeMillis += 1001;
+    dualMultiInputMode();
+    EXPECT_EQ(display.row1, "FIVE");
+    EXPECT_EQ(display.row2, "SIX");
+}
 #endif
 TEST_F(SketchBehaviorTest, ConnectedStartupInitializesAndHomesDisplayAndMqtt) {
     setup();
