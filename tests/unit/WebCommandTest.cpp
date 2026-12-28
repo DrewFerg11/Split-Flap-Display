@@ -175,3 +175,45 @@ TEST_F(WebCommandTest, DualRowsAreNeverReadFromTwoDifferentMessages) {
     sender.join();
     EXPECT_EQ(mixed, 0);
 }
+TEST_F(WebCommandTest, CalibrationIsValidatedAppliedAndReadBack) {
+    EXPECT_EQ(request("/calibration", "", HTTP_GET).status, 503); // before the display exists
+    SplitFlapDisplay display(settings);
+    display.init();
+    web->setDisplay(&display);
+    for (const char *json :
+         {R"({})",
+          R"({"modules":[{"index":99}]})",
+          R"({"modules":[{"index":0,"stepsPerRot":5}]})",
+          R"({"modules":[{"index":0,"stepsPerRot":2048,"flaps":[1,2,3]}]})"}) {
+        EXPECT_EQ(request("/calibration", json).status, 400) << json;
+    }
+    EXPECT_FALSE(display.isCalibrationBusy());
+    const char *valid = R"({"modules":[{"index":1,"stepsPerRot":2040},{"index":2,"enabled":false}]})";
+    EXPECT_EQ(request("/calibration", valid).status, 202);
+    EXPECT_EQ(request("/calibration", valid).status, 409); // one at a time
+    display.serviceCalibration();
+    EXPECT_EQ(display.getCalibrationCount(), 1u);
+    EXPECT_EQ(display.getModule(1).getStepsPerRot(), 2040);
+    EXPECT_FALSE(display.getModule(2).getCalibration().enabled);
+    ModuleCalibration stored;
+    ASSERT_TRUE(loadModuleCalibration(1, stored));
+    EXPECT_EQ(stored.stepsPerRot, 2040);
+    EXPECT_EQ(request("/calibration", "", HTTP_GET).status, 200);
+}
+TEST_F(WebCommandTest, CalibrationMovesNeedAForwardStepCountPerModule) {
+    SplitFlapDisplay display(settings);
+    display.init();
+    web->setDisplay(&display);
+    EXPECT_EQ(request("/calibration/move", R"({"action":"dance"})").status, 400);
+    EXPECT_EQ(request("/calibration/move", R"({"action":"jog","steps":[1]})").status, 400);
+    std::string steps = "5", bad = "-1";
+    for (int i = 1; i < display.getNumModules(); ++i) {
+        steps += ",5";
+        bad += ",0";
+    }
+    EXPECT_EQ(request("/calibration/move", (R"({"action":"jog","steps":[)" + bad + "]}").c_str()).status, 400);
+    const int before = display.getModule(0).getPosition();
+    EXPECT_EQ(request("/calibration/move", (R"({"action":"jog","steps":[)" + steps + "]}").c_str()).status, 202);
+    display.serviceCalibration();
+    EXPECT_EQ(display.getModule(0).getPosition(), (before + 5) % 96);
+}

@@ -225,6 +225,7 @@ void setup() {
         webServer.startWebServer();
 
         display.init();
+        webServer.setDisplay(&display);
         display.homeToString("");
 
         // Provisioning via Improv from here (or later in loop()) reboots the
@@ -241,6 +242,7 @@ void setup() {
         webServer.startWebServer();
 
         display.init();
+        webServer.setDisplay(&display);
         splitflapMqtt.setDisplay(&display);
         splitflapMqtt.setup();
         display.setMqtt(&splitflapMqtt);
@@ -263,6 +265,7 @@ void loop() {
     backgroundTick(); // Improv Wi-Fi (first 5 min after boot only)
 
     splitflapMqtt.loop();
+    display.serviceCalibration();
 
     // check what mode the display is in, this value is updated by the web server
     switch (webServer.getMode()) {

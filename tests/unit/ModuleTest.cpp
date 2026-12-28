@@ -1,3 +1,4 @@
+#include <Preferences.h>
 #include <SplitFlapModule.h>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -176,6 +177,7 @@ TEST_F(DrumTest, LostStepsAreCorrectedAtTheMagnet) {
     ignoreSteps = 30;
     move(m, 850); // most of a turn, past the magnet
     EXPECT_NEAR(actual(), 850, 2);
+    EXPECT_NEAR(m.getStats().maxError, 30, 3);
 }
 TEST_F(DrumTest, StalledDrumIsNoticedAndHomedAgain) {
     auto m = makeModule();
@@ -184,6 +186,7 @@ TEST_F(DrumTest, StalledDrumIsNoticedAndHomedAgain) {
     ignoreSteps = 400;
     move(m, 850);
     move(m, 1200);
+    EXPECT_EQ(m.getStats().missedMagnets, 1u);
     EXPECT_NEAR(actual(), 1200, 2);
 }
 TEST_F(DrumTest, SearchGivesUpWithoutAMagnet) {
@@ -194,6 +197,8 @@ TEST_F(DrumTest, SearchGivesUpWithoutAMagnet) {
     move(m, 900);
     EXPECT_LT(coilWrites, REV * 3);
     EXPECT_EQ(m.getPosition(), 900); // still goes to the target, by its own count
+    EXPECT_FALSE(m.isHomed());
+    EXPECT_EQ(m.getStats().homingFailures, 1u);
 }
 TEST_F(DrumTest, OneFailedWriteIsRetriedAndTheSensorStaysInUse) {
     auto m = makeModule();
@@ -201,9 +206,56 @@ TEST_F(DrumTest, OneFailedWriteIsRetriedAndTheSensorStaysInUse) {
     bus.failNextWrites = 1;
     move(m, 900);
     EXPECT_FALSE(m.getHasErrored());
+    EXPECT_EQ(m.getStats().i2cErrors, 1u);
     bus.failNextWrites = 3; // every attempt of one write
     move(m, 1000);
     move(m, 900);
     EXPECT_FALSE(m.getHasErrored());
     EXPECT_NEAR(actual(), 900, 2);
+}
+TEST_F(DrumTest, DisabledModuleIsNeverDriven) {
+    SplitFlapModule m(32, REV, 0, 730, 37, &bus);
+    ModuleCalibration off;
+    off.enabled = false;
+    m.applyCalibration(off);
+    m.init();
+    m.requestHoming();
+    move(m, 900);
+    EXPECT_EQ(coilWrites, 0);
+}
+TEST_F(DrumTest, MeasuredFlapPositionsAreUsedAndOffsetsStillNudgeThem) {
+    ModuleCalibration c;
+    c.stepsPerRot = REV;
+    c.numChars = 37;
+    for (int i = 0; i < 37; ++i) c.flapSteps[i] = static_cast<int16_t>((i * 55 + 1400) % REV);
+    ASSERT_EQ(validateModuleCalibration(c), nullptr);
+    for (int offset : {0, 10}) {
+        SplitFlapModule m(32, REV, offset, 730, 37, &bus);
+        m.applyCalibration(c);
+        m.init();
+        m.requestHoming();
+        const int target = m.getCharPosition('B');
+        EXPECT_EQ(target, (730 + 1400 + 110) % REV);
+        move(m, target);
+        EXPECT_NEAR(actual(), target - offset, 2);
+    }
+}
+TEST(ModuleCalibrationTest, SurvivesStorageAndRejectsNonsense) {
+    Preferences::storage.clear();
+    ModuleCalibration c, loaded;
+    EXPECT_FALSE(loadModuleCalibration(3, loaded));
+    c.enabled = false;
+    c.stepsPerRot = 2038;
+    c.numChars = 48;
+    for (int i = 0; i < 48; ++i) c.flapSteps[i] = static_cast<int16_t>(i * 42);
+    ASSERT_TRUE(saveModuleCalibration(3, c));
+    ASSERT_TRUE(loadModuleCalibration(3, loaded));
+    EXPECT_FALSE(loaded.enabled);
+    EXPECT_EQ(loaded.stepsPerRot, 2038);
+    EXPECT_EQ(loaded.numChars, 48);
+    EXPECT_EQ(loaded.flapSteps[47], 47 * 42);
+    c.flapSteps[5] = 2038;
+    EXPECT_FALSE(saveModuleCalibration(3, c));
+    Preferences::storage["calibration"]["m3"] = std::string("1;1;2048;12,garbage");
+    EXPECT_FALSE(loadModuleCalibration(3, loaded));
 }

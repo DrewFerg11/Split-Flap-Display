@@ -1,7 +1,19 @@
 #pragma once
 
+#include "ModuleCalibration.h"
+
 #include <Arduino.h>
 #include <Wire.h>
+
+// How well a module is tracking since boot, for calibration and fault finding
+struct ModuleStats
+{
+    int maxError = 0;            // most steps the position was off by at the magnet, homing excluded
+    int lastRevolution = 0;      // steps between the last two magnet edges
+    uint32_t missedMagnets = 0;  // times the magnet did not show up where expected
+    uint32_t homingFailures = 0; // searches that never found the magnet
+    uint32_t i2cErrors = 0;      // failed writes, including those a retry fixed
+};
 
 class SplitFlapModule {
   public:
@@ -41,6 +53,12 @@ class SplitFlapModule {
     // The next move finds the magnet first
     void requestHoming() { homingRequired = true; }
 
+    void applyCalibration(const ModuleCalibration &newCalibration);
+    const ModuleCalibration &getCalibration() const { return calibration; }
+    const ModuleStats &getStats() const { return stats; }
+    int getStepsPerRot() const { return stepsPerRot; }
+    bool isHomed() const { return homed; }
+
     static const char StandardChars[37];
     static const char ExtendedChars[48];
 
@@ -63,11 +81,17 @@ class SplitFlapModule {
     int numChars;                   // current number of characters
     int charSetSize;
 
+    void computeCharPositions();
     // False if the read failed
     bool readSensor(bool &detected);
     void pollMagnet();
     void onMagnetEdge();
     int wrap(int value) const { return ((value % stepsPerRot) + stepsPerRot) % stepsPerRot; }
+
+    ModuleCalibration calibration;
+    ModuleStats stats;
+    int baseMagnetPosition = 0;  // magnetPosition before this module's offset
+    int sharedStepsPerRot = 0;   // stepsPerRot setting, used unless calibrated
 
     unsigned long lastStepMicros = 0;
     int target = 0;              // where the current move ends

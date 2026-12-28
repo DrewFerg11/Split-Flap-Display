@@ -63,6 +63,17 @@ TEST_F(DisplayTest, MotionClampsTargetsWrapsAndReleasesCoils) {
     ASSERT_FALSE(bus.writes.empty());
     EXPECT_EQ(bus.writes.back().bytes, (std::vector<uint8_t>{0xe1, 0xff}));
 }
+TEST_F(DisplayTest, StoredCalibrationIsLoadedAtStartup) {
+    ModuleCalibration stored;
+    stored.enabled = false;
+    stored.stepsPerRot = 2040;
+    ASSERT_TRUE(saveModuleCalibration(1, stored));
+    SplitFlapDisplay display(settings);
+    display.init();
+    EXPECT_TRUE(display.getModule(0).getCalibration().enabled);
+    EXPECT_FALSE(display.getModule(1).getCalibration().enabled);
+    EXPECT_EQ(display.getModule(1).getStepsPerRot(), 2040);
+}
 TEST_F(DisplayTest, ReleaseFlagPreservesEnergizedCoils) {
     TwoWire bus;
     SplitFlapModule module(32, 16, 0, 0, 37, &bus);
