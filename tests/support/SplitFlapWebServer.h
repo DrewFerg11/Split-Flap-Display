@@ -17,6 +17,10 @@ class SplitFlapWebServer {
 
     String getDualRow1String() const { return dual1; }
     String getDualRow2String() const { return dual2; }
+    void getDualRows(String &row1, String &row2) const {
+        row1 = dual1;
+        row2 = dual2;
+    }
     int getMode() const { return mode; }
     void handleOta() { ++otaCalls; }
     void checkRebootRequired() { ++rebootChecks; }

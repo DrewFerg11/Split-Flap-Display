@@ -505,8 +505,11 @@ void SplitFlapWebServer::startWebServer() {
                 response["type"] = "error";
                 return request->send(400, "application/json", response.as<String>());
             }
-            this->dualRow1String = decodeURIComponent(json["row1"].as<String>());
-            this->dualRow2String = decodeURIComponent(json["row2"].as<String>());
+            {
+                std::lock_guard<std::mutex> guard(dualRowsLock);
+                this->dualRow1String = decodeURIComponent(json["row1"].as<String>());
+                this->dualRow2String = decodeURIComponent(json["row2"].as<String>());
+            }
             this->inputString = "";
             this->setMode(7);
             this->writtenString = "";

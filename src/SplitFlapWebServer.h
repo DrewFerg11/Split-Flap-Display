@@ -10,6 +10,7 @@
 #include <ESPmDNS.h>
 #include <LittleFS.h>
 #include <WiFi.h>
+#include <mutex>
 #include <time.h>
 
 class SplitFlapWebServer {
@@ -66,6 +67,13 @@ class SplitFlapWebServer {
     // Mode 7, Dual Single / Mode 8, Dual Multi
     String getDualRow1String() const { return dualRow1String; }
     String getDualRow2String() const { return dualRow2String; }
+    // Both rows of one message. The web server's task sets them while the main loop reads, so
+    // reading them one at a time could pair a new row 1 with the old row 2.
+    void getDualRows(String &row1, String &row2) {
+        std::lock_guard<std::mutex> guard(dualRowsLock);
+        row1 = dualRow1String;
+        row2 = dualRow2String;
+    }
 
     // Mode 9, Accuracy Test
     int getAccuracyCharIndex() const { return accuracyCharIndex; }
@@ -101,6 +109,7 @@ class SplitFlapWebServer {
 
     String inputString;      // latest single input from user
     String writtenString;    // string for whatever is currently written to the display
+    std::mutex dualRowsLock;
     String dualRow1String;   // row 1 text for dual single/multi modes
     String dualRow2String;   // row 2 text for dual single/multi modes
 

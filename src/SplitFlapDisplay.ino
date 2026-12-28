@@ -382,8 +382,8 @@ void dateTimeMode() {
 }
 
 void dualSingleInputMode() {
-    String row1 = webServer.getDualRow1String();
-    String row2 = webServer.getDualRow2String();
+    String row1, row2;
+    webServer.getDualRows(row1, row2);
     String combined = row1 + "|" + row2;
     if (combined != webServer.getWrittenString()) {
         display.writeStringDual(row1, row2, MAX_RPM, webServer.getCentering());
