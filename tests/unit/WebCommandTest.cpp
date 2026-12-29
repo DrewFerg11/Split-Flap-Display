@@ -1,8 +1,10 @@
 #include "Configuration.h"
 
 #include <SplitFlapWebServer.h>
+#include <atomic>
 #include <gtest/gtest.h>
 #include <memory>
+#include <thread>
 class WebCommandTest : public testing::Test {
   protected:
     JsonSettings settings = configuration("config");
@@ -114,6 +116,62 @@ TEST_F(WebCommandTest, OtaRequiresAPasswordAndIsServicedWhenEnabled) {
 TEST_F(WebCommandTest, DualRowCommandPreservesEachRow) {
     ASSERT_EQ(request("/text", R"({"mode":"dual-single","row1":"TOP","row2":"BOTTOM"})").status, 200);
     EXPECT_EQ(web->getMode(), 7);
-    EXPECT_STREQ(web->getDualRow1String().c_str(), "TOP");
-    EXPECT_STREQ(web->getDualRow2String().c_str(), "BOTTOM");
+    String row1, row2;
+    web->getDualRows(row1, row2);
+    EXPECT_STREQ(row1.c_str(), "TOP");
+    EXPECT_STREQ(row2.c_str(), "BOTTOM");
+}
+TEST_F(WebCommandTest, DualWordsAreShownInPairsFromTheStart) {
+    const char *list = R"({"mode":"dual-multiple","delay":1,"words":["ONE","TWO","THREE"]})";
+    String words;
+    int index, count;
+    ASSERT_EQ(request("/text", list).status, 200);
+    for (int expected : {0, 2, 0, 2}) {
+        web->takeDualWords(words, index, count);
+        EXPECT_STREQ(words.c_str(), "ONE,TWO,THREE");
+        EXPECT_EQ(count, 3);
+        EXPECT_EQ(index, expected);
+    }
+    web->takeDualWords(words, index, count);
+    request("/text", list); // a new list starts over
+    web->takeDualWords(words, index, count);
+    EXPECT_EQ(index, 0);
+}
+TEST_F(WebCommandTest, DualWordsAreNeverReadFromTwoDifferentLists) {
+    const char *first = R"({"mode":"dual-multiple","delay":1,"words":["A","A"]})";
+    const char *second = R"({"mode":"dual-multiple","delay":1,"words":["B","B","B","B"]})";
+    request("/text", first);
+    std::atomic<bool> done{false};
+    std::thread sender([&] {
+        for (int i = 0; i < 3000; ++i) request("/text", i % 2 ? first : second);
+        done = true;
+    });
+    int mixed = 0;
+    while (! done) {
+        String words;
+        int index, count;
+        web->takeDualWords(words, index, count);
+        if (std::string(words.c_str()) != (count == 2 ? "A,A" : "B,B,B,B") || index >= count) ++mixed;
+    }
+    sender.join();
+    EXPECT_EQ(mixed, 0);
+}
+// The web server's task and the main loop use the rows at the same time
+TEST_F(WebCommandTest, DualRowsAreNeverReadFromTwoDifferentMessages) {
+    const char *first = R"({"mode":"dual-single","row1":"AAAAAAAA","row2":"AAAAAAAA"})";
+    const char *second = R"({"mode":"dual-single","row1":"BBBBBBBB","row2":"BBBBBBBB"})";
+    request("/text", first);
+    std::atomic<bool> done{false};
+    std::thread sender([&] {
+        for (int i = 0; i < 3000; ++i) request("/text", i % 2 ? first : second);
+        done = true;
+    });
+    int mixed = 0;
+    while (! done) {
+        String row1, row2;
+        web->getDualRows(row1, row2);
+        if (std::string(row1.c_str()) != row2.c_str()) ++mixed;
+    }
+    sender.join();
+    EXPECT_EQ(mixed, 0);
 }

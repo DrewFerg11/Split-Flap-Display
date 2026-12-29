@@ -15,8 +15,16 @@ class SplitFlapWebServer {
     int words = 1, wordIndex = 0, multiDelay = 1000, accuracyIndex = 0;
     unsigned long lastWifi = 0, lastDate = 0, lastMulti = 0, lastAccuracy = 0;
 
-    String getDualRow1String() const { return dual1; }
-    String getDualRow2String() const { return dual2; }
+    void getDualRows(String &row1, String &row2) const {
+        row1 = dual1;
+        row2 = dual2;
+    }
+    void takeDualWords(String &list, int &index, int &count) {
+        list = multiple;
+        index = wordIndex;
+        count = words;
+        wordIndex = (index + 2 < count) ? index + 2 : 0;
+    }
     int getMode() const { return mode; }
     void handleOta() { ++otaCalls; }
     void checkRebootRequired() { ++rebootChecks; }

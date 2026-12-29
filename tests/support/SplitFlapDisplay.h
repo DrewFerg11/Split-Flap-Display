@@ -16,6 +16,7 @@ class SplitFlapDisplay {
     explicit SplitFlapDisplay(JsonSettings &) {}
     int writeCalls = 0, initCalls = 0, homeCalls = 0, numModules = 8, wire1Count = 0;
     std::string lastMessage, row1, row2;
+    std::function<void()> duringMove;
     void init() { ++initCalls; }
     void homeToString(String) { ++homeCalls; }
     void setMqtt(SplitFlapMqtt *) {}
@@ -35,6 +36,7 @@ class SplitFlapDisplay {
         ++writeCalls;
         row1 = first.c_str();
         row2 = second.c_str();
+        if (duringMove) duringMove();
     }
     void testRandom() { ++writeCalls; }
 };
