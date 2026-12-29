@@ -9,8 +9,8 @@
 [![GitHub issues](https://img.shields.io/github/issues/DrewFerg11/Split-Flap-Display?style=flat)](https://github.com/DrewFerg11/Split-Flap-Display/issues)
 [![Contributors](https://img.shields.io/github/contributors/DrewFerg11/Split-Flap-Display?style=flat&logo=github)](https://github.com/DrewFerg11/Split-Flap-Display/graphs/contributors)
 [![Last commit](https://img.shields.io/github/last-commit/DrewFerg11/Split-Flap-Display?logo=github)](https://github.com/DrewFerg11/Split-Flap-Display/commits/main)
-[![MakerWorld Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fdrewferg11.github.io%2FSplit-Flap-Display%2Fbadges%2Fmakerworld-downloads.json&style=flat)](https://makerworld.com/@DMFerg)
-[![MakerWorld Makes](https://img.shields.io/endpoint?url=https%3A%2F%2Fdrewferg11.github.io%2FSplit-Flap-Display%2Fbadges%2Fmakerworld-prints.json&style=flat)](https://makerworld.com/@DMFerg)
+[![MakerWorld Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fdrewferg11.github.io%2FSplit-Flap-Display%2Fbadges%2Fmakerworld-downloads.json&style=flat)](https://makerworld.com/@DrewFergDesigns)
+[![MakerWorld Makes](https://img.shields.io/endpoint?url=https%3A%2F%2Fdrewferg11.github.io%2FSplit-Flap-Display%2Fbadges%2Fmakerworld-prints.json&style=flat)](https://makerworld.com/@DrewFergDesigns)
 [![Discord](https://dcbadge.limes.pink/api/server/https://discord.gg/RCvks4XXXH?style=flat)](https://discord.gg/RCvks4XXXH)
 
 ![Split-flap display in action](docs/assets/display/split-flap.gif)
