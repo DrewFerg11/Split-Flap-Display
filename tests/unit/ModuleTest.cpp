@@ -192,7 +192,8 @@ TEST_F(DrumTest, SearchGivesUpWithoutAMagnet) {
     m.requestHoming();
     coilWrites = 0;
     move(m, 900);
-    EXPECT_LT(coilWrites, REV * 2);
+    EXPECT_LT(coilWrites, REV * 3);
+    EXPECT_EQ(m.getPosition(), 900); // still goes to the target, by its own count
 }
 TEST_F(DrumTest, OneFailedWriteIsRetriedAndTheSensorStaysInUse) {
     auto m = makeModule();

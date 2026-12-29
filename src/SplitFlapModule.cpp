@@ -203,6 +203,7 @@ void SplitFlapModule::advance() {
         // No magnet in a turn and a half: carry on uncorrected rather than spin forever
         homingRequired = false;
         homed = false;
+        stepsRemaining = wrap(target - position);
     }
 }
 
