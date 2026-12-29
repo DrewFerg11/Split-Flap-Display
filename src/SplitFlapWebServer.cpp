@@ -709,7 +709,11 @@ void SplitFlapWebServer::registerCalibrationRoutes() {
                     return sendError(request, 400, "flaps needs one value per character");
                 }
                 calibration.numChars = flaps.size();
-                for (int c = 0; c < calibration.numChars; c++) calibration.flapSteps[c] = flaps[c].as<int>();
+                for (int c = 0; c < calibration.numChars; c++) {
+                    // Checked before storing: a larger number would wrap around and could look valid
+                    if (! flaps[c].is<int16_t>()) return sendError(request, 400, "Invalid flap position");
+                    calibration.flapSteps[c] = flaps[c].as<int16_t>();
+                }
             }
             const char *problem = validateModuleCalibration(calibration);
             if (problem) return sendError(request, 400, "Module " + String(index) + ": " + problem);

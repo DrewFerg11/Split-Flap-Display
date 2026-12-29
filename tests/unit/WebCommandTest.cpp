@@ -187,12 +187,21 @@ TEST_F(WebCommandTest, CalibrationIsValidatedAppliedAndReadBack) {
           R"({"modules":[{"index":0,"stepsPerRot":2048,"flaps":[1,2,3]}]})"}) {
         EXPECT_EQ(request("/calibration", json).status, 400) << json;
     }
+    // One flap position per character, the last being too big for 16 bits (wraps to 0), or not a number
+    std::string flaps = R"({"modules":[{"index":0,"stepsPerRot":2048,"flaps":[)";
+    for (int i = 1; i < display.getCharsetSize(); ++i) flaps += std::to_string(i) + ",";
+    for (const char *last : {"65536", "\"7\"", "null"}) {
+        EXPECT_EQ(request("/calibration", (flaps + last + "]}]}").c_str()).status, 400) << last;
+    }
     EXPECT_FALSE(display.isCalibrationBusy());
+    EXPECT_EQ(request("/calibration", (flaps + "2047]}]}").c_str()).status, 202);
+    display.serviceCalibration();
+    EXPECT_EQ(display.getModule(0).getCalibration().flapSteps[display.getCharsetSize() - 1], 2047);
     const char *valid = R"({"modules":[{"index":1,"stepsPerRot":2040},{"index":2,"enabled":false}]})";
     EXPECT_EQ(request("/calibration", valid).status, 202);
     EXPECT_EQ(request("/calibration", valid).status, 409); // one at a time
     display.serviceCalibration();
-    EXPECT_EQ(display.getCalibrationCount(), 1u);
+    EXPECT_EQ(display.getCalibrationCount(), 2u);
     EXPECT_EQ(display.getModule(1).getStepsPerRot(), 2040);
     EXPECT_FALSE(display.getModule(2).getCalibration().enabled);
     ModuleCalibration stored;
