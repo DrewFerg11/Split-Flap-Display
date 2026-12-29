@@ -194,13 +194,13 @@ bool JsonSettings::fromJsonLocked(JsonDocument settings) {
     return true;
 }
 
+// Unset keys use their defaults. Writing those here would make them look like someone's choice.
 bool JsonSettings::reset() {
     Guard guard(lock);
     openLocked(false);
-    preferences.clear();
+    bool cleared = preferences.clear();
     preferences.end();
-
-    return fromJsonLocked(toJsonLocked());
+    return cleared;
 }
 
 // The setting for `key`, or nullptr (logged) when this build has no such key.

@@ -154,6 +154,15 @@ TEST_F(DisplayTest, KeepsASavedSecondRowThatDoesNotAnswer) {
     display.init();
     EXPECT_EQ(display.getWire1Count(), 2);
 }
+TEST_F(DisplayTest, LooksForASecondRowAgainAfterAReset) {
+    settings.putString("wire1Addresses", ""); // saved as one row
+    settings.putString("wire1Offsets", "");
+    ASSERT_TRUE(settings.reset());
+    Wire1.error = 2;
+    SplitFlapDisplay display(settings);
+    display.init();
+    EXPECT_EQ(display.getWire1Count(), 0);
+}
 TEST_F(DisplayTest, Wire1InitRetriesWithASmallerStack) {
     fakeTaskCreateFailures = 1;
     fakeTaskCreateCalls = 0;
