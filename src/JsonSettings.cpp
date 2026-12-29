@@ -109,6 +109,20 @@ void JsonSettings::putIntVector(const char *key, std::vector<int> value) {
     putString(key, stream.str().c_str());
 }
 
+bool JsonSettings::isSaved(const char *key) {
+    Guard guard(lock);
+    openLocked(true);
+    bool saved = preferences.isKey(key);
+    preferences.end();
+    return saved;
+}
+
+void JsonSettings::setDefault(const char *key, const String &value) {
+    Guard guard(lock);
+    JsonSetting *setting = lookup(key);
+    if (setting) setting->strDefault = value;
+}
+
 JsonDocument JsonSettings::toJson() {
     Guard guard(lock);
     return toJsonLocked();

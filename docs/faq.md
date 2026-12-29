@@ -8,7 +8,7 @@
 ## Getting Started
 
 ??? question "What's the difference between the Original and Dual Display?"
-    The [Original display](build/original/index.md) supports up to **8 modules** on a single I²C bus. The [Dual Display](build/dual-display/index.md) uses both of the ESP32's hardware [I²C](i2c.md) peripherals to support up to **16 modules** across two buses. The firmware is backwards compatible — a dual-bus firmware build works fine on an 8-module setup.
+    The [Original display](build/original/index.md) supports up to **8 modules** on a single I²C bus. The [Dual Display](build/dual-display/index.md) uses both of the ESP32's hardware [I²C](i2c.md) peripherals to support up to **16 modules** across two buses. The firmware is backwards compatible — a dual-bus firmware build works fine on an 8-module setup. If the settings page still lists modules under **Bus 2 Addresses**, remove them all with the **−** button and save.
 
     See the [Build & Assembly overview](build/index.md) for a full comparison.
 

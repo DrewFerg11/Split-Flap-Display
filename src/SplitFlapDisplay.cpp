@@ -110,6 +110,16 @@ void SplitFlapDisplay::init() {
     if (! wire1Ok) {
         Serial.printf("[ERROR] Wire1.begin() failed (SDA=%d, SCL=%d)\n", SDA2Pin, SCL2Pin);
     }
+
+    // This build can drive two rows, but the display may have only one. Once a second row
+    // is saved, trust the setting: its cable may just be loose.
+    if (wire1Ok && ! settings.isSaved("wire1Addresses") && ! anyWire1ModuleAnswers()) {
+        Serial.println("No second row found: using one row");
+        settings.setDefault("wire1Addresses", "");
+        settings.setDefault("wire1Offsets", "");
+        wire1Count = 0;
+        numModules = wireCount;
+    }
 #endif
 
     // Wire modules fill indices 0..(wireCount-1)
@@ -148,6 +158,16 @@ void SplitFlapDisplay::init() {
         modules[i].init();
     }
 }
+
+#ifdef ENABLE_DUAL_I2C
+bool SplitFlapDisplay::anyWire1ModuleAnswers() {
+    for (int i = 0; i < wire1Count; i++) {
+        Wire1.beginTransmission(wire1Addresses[i]);
+        if (Wire1.endTransmission() == 0) return true;
+    }
+    return false;
+}
+#endif
 
 void SplitFlapDisplay::configI2cModules() {
     Serial.println("\n=== I2C Configuration ===");

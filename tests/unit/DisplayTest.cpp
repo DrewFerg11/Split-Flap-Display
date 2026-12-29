@@ -130,6 +130,30 @@ TEST_F(DisplayTest, RowsUseIndependentWidthsAndBuses) {
     for (const auto &w : Wire.writes) EXPECT_GE(w.address, 32);
     for (const auto &w : Wire1.writes) EXPECT_LE(w.address, 34);
 }
+TEST_F(DisplayTest, UsesOneRowWhenNoSecondRowIsFoundOrSaved) {
+    Wire1.error = 2; // nothing answers
+    SplitFlapDisplay display(settings);
+    display.init();
+    EXPECT_EQ(display.getWire1Count(), 0);
+    EXPECT_EQ(display.getNumModules(), 4);
+    EXPECT_EQ(settings.getString("wire1Addresses"), ""); // what the settings page shows
+    EXPECT_EQ(settings.getString("wire1Offsets"), "");
+    EXPECT_FALSE(settings.isSaved("wire1Addresses"));    // looks again at the next start
+}
+TEST_F(DisplayTest, KeepsTheSecondRowWhenOneModuleAnswers) {
+    Wire1.failNextWrites = 2;                            // only the last of the three answers
+    SplitFlapDisplay display(settings);
+    display.init();
+    EXPECT_EQ(display.getWire1Count(), 3);
+}
+TEST_F(DisplayTest, KeepsASavedSecondRowThatDoesNotAnswer) {
+    settings.putString("wire1Addresses", "32,33");
+    settings.putString("wire1Offsets", "0,0");
+    Wire1.error = 2;
+    SplitFlapDisplay display(settings);
+    display.init();
+    EXPECT_EQ(display.getWire1Count(), 2);
+}
 TEST_F(DisplayTest, Wire1InitRetriesWithASmallerStack) {
     fakeTaskCreateFailures = 1;
     fakeTaskCreateCalls = 0;

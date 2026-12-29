@@ -124,6 +124,29 @@ for (const multiple of [false, true])
         assert.equal(p.isWordOverLimit("ABC", 1), true);
         assert.equal(p.isWordOverLimit("ABC", 0), false);
     });
+test("the second row can be removed and added again", async () => {
+    const { model: p, requests } = await page();
+    p.settings.wire1Addresses = "32";
+    p.settings.wire1Offsets = "5";
+    p.removeWire1Module();
+    assert.equal(p.settings.wire1Addresses, "");
+    assert.equal(p.settings.wire1Offsets, "");
+    assert.equal(p.wire1Count, 0);
+    assert.equal(p.hasSecondRow, false);
+    assert.equal(p.isDualI2C, true); // the settings page still offers it
+
+    p.separateRows = true;
+    p.singleMode = true;
+    p.singleWord = "HELLO";
+    p.updateDisplay();
+    await settle();
+    assert.equal(payload(requests[0]).mode, "single");
+
+    p.addWire1Module();
+    assert.equal(p.settings.wire1Addresses, "32");
+    assert.equal(p.settings.wire1Offsets, "0");
+    assert.equal(p.hasSecondRow, true);
+});
 test("invalid input is rejected before fetch", async () => {
     const { model: p, requests } = await page();
     p.singleWord = "   ";
