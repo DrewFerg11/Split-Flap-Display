@@ -103,6 +103,9 @@ TEST_F(WebCommandTest, WifiTimeoutAndReconnectUseRealNetworkLogic) {
     EXPECT_EQ(WiFi.reconnects, 1);
     web->checkWiFi(); // give that attempt time to finish
     EXPECT_EQ(WiFi.reconnects, 1);
+    fakeMillis += 5000;
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 2);
 }
 TEST_F(WebCommandTest, WifiIsRetriedDuringStartup) {
     settings.putString("ssid", "network");
