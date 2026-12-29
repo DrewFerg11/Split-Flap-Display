@@ -176,7 +176,8 @@ void SplitFlapWebServer::checkWiFi() {
 // The Wi-Fi library gives up after one retry, so a single missed scan or refused login could
 // otherwise leave the display offline until it's restarted.
 void SplitFlapWebServer::retryWifi(unsigned long interval) {
-    // Idle means connected but still waiting for an address: don't cut that short
+    // The library reports idle only after joining, while waiting for an address (never while
+    // scanning or logging in): don't cut that short
     if (WiFi.status() == WL_IDLE_STATUS && interval < WIFI_ADDRESS_MS) interval = WIFI_ADDRESS_MS;
     if (millis() - lastWifiAttempt < interval) return;
     lastWifiAttempt = millis();
