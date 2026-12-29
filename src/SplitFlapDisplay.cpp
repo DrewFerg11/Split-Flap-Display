@@ -17,7 +17,9 @@ SplitFlapDisplay::SplitFlapDisplay(JsonSettings &settings) : settings(settings) 
 // the next transfer and drop it: a 1 s timeout, error code 5, and a lost step (#89).
 // To move Wire1 to another core, change this constant, never bus2Move's argument alone;
 // any later Wire1.end()/begin() (a re-init) must run on this core too, or #89 returns.
-static const int WIRE1_CORE = 0;
+// Not core 0: Wi-Fi runs there and delays steps, which makes motors slip. Both buses share
+// core 1; they mostly wait on I2C, and moveModules() yields between steps.
+static const int WIRE1_CORE = 1;
 
 struct Wire1Init
 {
@@ -290,54 +292,26 @@ void SplitFlapDisplay::testCount() {
     }
 }
 
-void SplitFlapDisplay::home(float speed) {
+// The next move turns each module to its magnet, then straight on to its character.
+void SplitFlapDisplay::requestHomingAll() {
     Serial.println("Homing");
-
-#ifdef ENABLE_DUAL_I2C
-    if (wire1Count > 0) {
-        homeToStringDual("", "", speed, false);
-        return;
-    }
-#endif
-
-    int targetPositions[numModules];
     for (int i = 0; i < numModules; i++) {
-        targetPositions[i] = (modules[i].getPosition() - 1 + stepsPerRot) % stepsPerRot;
+        modules[i].requestHoming();
     }
-    startMotors(modules, numModules);
-    moveTo(targetPositions, speed, false);
-    char homeChar = ' ';
-    int charPosition;
-    for (int i = 0; i < numModules; i++) {
-        targetPositions[i] = modules[i].getCharPosition(homeChar);
-    }
-    moveTo(targetPositions, speed);
+}
+
+void SplitFlapDisplay::home(float speed) {
+    homeToChar(' ', speed);
 }
 
 void SplitFlapDisplay::homeToString(String homeString, float speed, bool centering) {
-    Serial.println("Homing");
-    int targetPositions[numModules];
-    for (int i = 0; i < numModules; i++) {
-        targetPositions[i] = (modules[i].getPosition() - 1 + stepsPerRot) % stepsPerRot;
-    }
-    startMotors(modules, numModules);
-    moveTo(targetPositions, speed, false);
+    requestHomingAll();
     writeString(homeString, speed, centering);
 }
 
 void SplitFlapDisplay::homeToChar(char homeChar, float speed) {
-    Serial.println("Homing");
-    int targetPositions[numModules];
-    for (int i = 0; i < numModules; i++) {
-        targetPositions[i] = (modules[i].getPosition() - 1 + stepsPerRot) % stepsPerRot;
-    }
-    startMotors(modules, numModules);
-    moveTo(targetPositions, speed, false);
-
-    for (int i = 0; i < numModules; i++) {
-        targetPositions[i] = modules[i].getCharPosition(homeChar);
-    }
-    moveTo(targetPositions, speed);
+    requestHomingAll();
+    writeChar(homeChar, speed);
 }
 
 void SplitFlapDisplay::writeChar(char inputChar, float speed) {
@@ -412,94 +386,47 @@ void SplitFlapDisplay::moveModules(
     float stepsPerSecond = (speed / 60.0f) * stepsPerRot;
     float timePerStep = 1000000.0f / stepsPerSecond;
 
-    unsigned long currentTime = micros();
-
-    int checkIntervalUs = 20 * 1000; // How often to check each modules hall effect sensor, less
-    // than 20ms causes issues with bouncing
     int startStopDelay = 200; // time to wait to let motor realign itself to
     // magnetic field on stop and start
-
-    bool resetLatches[count] = {}; // Initialize to false //start with latch on to prevent case where the
-    // motion starts with the magnet over the sensor
-    bool needsStepping[count] = {};                  // Initialize to false; //modules that still require moving
-    unsigned long lastStepTimes[count] = {};         // Initialize to false; //track when each module was last stepped
-    unsigned long lastSensorCheckTime = currentTime; // track when we last read all the hall effect sensors
-
-    for (int i = 0; i < count; i++) {
-        targets[i] = constrain(targets[i], 0,
-                               stepsPerRot - 1); // Constrain to avoid errors with incorrect inputs
-        resetLatches[i] = true;
-        lastStepTimes[i] = currentTime;
-        needsStepping[i] = (mods[i].getPosition() != targets[i]);
-    }
 
     // Re-energize coils and give the motor time to align to magnetic field
     startMotors(mods, count);
     delay(startStopDelay);
 
-    bool isFinished = checkAllFalse(needsStepping, count);
+    for (int i = 0; i < count; i++) {
+        targets[i] = constrain(targets[i], 0,
+                               stepsPerRot - 1); // Constrain to avoid errors with incorrect inputs
+        mods[i].beginMove(targets[i]);
+    }
+
+    unsigned long lastIdleTime = micros();
+    bool isFinished = false;
 
     while (! isFinished) {
-        currentTime = micros();
+        isFinished = true;
         for (int i = 0; i < count; i++) {
-            if (needsStepping[i] && ((currentTime - lastStepTimes[i]) > timePerStep)) {
-                mods[i].step();
-                lastStepTimes[i] = micros();
-                if (mods[i].getPosition() == targets[i]) { // this module is not in the correct position,
-                    // requires stepping
-                    needsStepping[i] = false;
-                }
+            if (! mods[i].isMoving()) continue;
+            isFinished = false;
+            // micros() per module: the ones before it may have spent a while on the bus
+            if ((micros() - mods[i].getLastStepMicros()) > timePerStep) {
+                mods[i].advance(); // one step; also watches the magnet
             }
         }
 
-        if ((currentTime - lastSensorCheckTime) > checkIntervalUs) { // check hall effect sensor every checkIntervalMs
+        if ((micros() - lastIdleTime) > 20 * 1000) {
             // Service Improv on this ~20ms cadence, keeping the
             // microsecond-timed stepping path free of extra work. A param
             // rather than a direct call so busMovementTask can pass nullptr
             // (Improv's parser isn't thread-safe).
             if (idleCallback) idleCallback();
-
-            // check every modules sensor
-            for (int i = 0; i < count; i++) {
-                if (needsStepping[i] && mods[i].readHallEffectSensor()) {
-                    if (! resetLatches[i]) {
-                        // UNCOMMENTING THIS WILL PROBBALY MAKE THE MOTORS INACCURATE, DUE
-                        // TO TIME TAKEN TO PRINT
-                        //  Serial.print("Module: ");
-                        //  Serial.print(i);
-                        //  Serial.print(" Magnet Position: ");
-                        //  Serial.print(modules[i].getMagnetPosition());
-                        //  Serial.print(" Actual Position: ");
-                        //  Serial.print(modules[i].getPosition());
-                        //  Serial.print(" Error: ");
-                        //  Serial.println((modules[i].getMagnetPosition() -
-                        //  modules[i].getPosition()));
-                        mods[i].magnetDetected(); // update position to the modules
-                        // magnet position
-                        resetLatches[i] = true;
-                    }
-                } else if (resetLatches[i] == true) {
-                    resetLatches[i] = false;
-                }
-            }
-            isFinished = checkAllFalse(needsStepping, count);
-            lastSensorCheckTime = currentTime; // recall micros because for loop may
-            // take a moment to execute
+            lastIdleTime = micros();
         }
+        yield(); // let the other bus's task step on time
     }
     if (releaseMotors) {
         delay(startStopDelay);
         stopMotors(mods, count);
     }
-}
-
-bool SplitFlapDisplay::checkAllFalse(bool array[], int size) {
-    for (int i = 0; i < size; i++) {
-        if (array[i] == true) {
-            return false; // As soon as a true value is found, return false
-        }
-    }
-    return true;          // All values were false
 }
 
 void SplitFlapDisplay::startMotors(SplitFlapModule *mods, int count) {
@@ -581,16 +508,7 @@ void SplitFlapDisplay::moveToDual(int *targetPositions, float speed, bool releas
 }
 
 void SplitFlapDisplay::homeToStringDual(String row1, String row2, float speed, bool centering) {
-    Serial.println("Homing");
-    int targetPositions[numModules];
-
-    // Phase 1: spin nearly full rotation to find magnets
-    for (int i = 0; i < numModules; i++) {
-        targetPositions[i] = (modules[i].getPosition() - 1 + stepsPerRot) % stepsPerRot;
-    }
-    moveToDual(targetPositions, speed, false);
-
-    // Phase 2: move directly to target strings
+    requestHomingAll();
     writeStringDual(row1, row2, speed, centering);
 }
 

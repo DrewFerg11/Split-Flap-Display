@@ -26,6 +26,15 @@ const char SplitFlapModule::ExtendedChars[48] = {
 
 bool hasErrored = false;
 
+// Sensor polling, in steps. Reads cost bus time, so only read often where an edge matters.
+static const int POLL_NEAR = 2;       // homing, or close to where the magnet should be
+static const int POLL_FAR = 8;        // elsewhere: enough to notice a drum that slipped
+static const int NEAR_MAGNET = 150;   // what counts as close
+static const int MIN_OFF_STEPS = 6;   // ignore edges without this much clean "off" before them
+static const int MISSED_MAGNET = 110; // this far past the expected edge (~2 flaps), stop trusting position
+static const int SETTLE_STEPS = 12;   // furthest a drum may settle across the edge once stopped
+static const int WRITE_ATTEMPTS = 3;
+
 // Default Constructor
 SplitFlapModule::SplitFlapModule()
     : address(0), wire(&Wire), position(0), stepNumber(0), stepsPerRot(0), chars(StandardChars), numChars(37),
@@ -46,12 +55,17 @@ SplitFlapModule::SplitFlapModule(
 }
 
 void SplitFlapModule::writeIO(uint16_t data) {
-    wire->beginTransmission(address);
-    wire->write(data & 0xFF);        // Send lower byte
-    wire->write((data >> 8) & 0xFF); // Send upper byte
+    byte error;
+    int attempts = 0;
+    do {
+        wire->beginTransmission(address);
+        wire->write(data & 0xFF);        // Send lower byte
+        wire->write((data >> 8) & 0xFF); // Send upper byte
+        error = wire->endTransmission();
+    } while (error > 0 && ++attempts < WRITE_ATTEMPTS);
 
-    byte error = wire->endTransmission();
-
+    // A glitch must not switch this module's sensor off for good
+    if (error == 0) hasErrored = false;
     if (error > 0 && ! hasErrored) {
         hasErrored = true; // Set the error flag
         Serial.print("Error writing data to module ");
@@ -111,8 +125,10 @@ void SplitFlapModule::stop() {
 }
 
 void SplitFlapModule::start() {
+    int nextStep = stepNumber;
     stepNumber = (stepNumber + 3) % 4; // effectively take one off stepNumber
     step(false);                       // write the "previous" step high again, in case turned off
+    stepNumber = nextStep;             // or every start would cost a step and drag idle modules back (#51)
 }
 
 void SplitFlapModule::step(bool updatePosition) {
@@ -141,7 +157,94 @@ void SplitFlapModule::step(bool updatePosition) {
     }
 }
 
+void SplitFlapModule::beginMove(int targetPosition) {
+    target = targetPosition;
+
+    // The drum can settle across the magnet's edge after stopping just short of it, which
+    // no poll sees. Compare with where the last move left the sensor.
+    bool detected = false;
+    stepsRemaining = 0;
+    stepsSincePoll = 0;
+    if (readSensor(detected)) {
+        if (detected && homed && sensorOffSteps >= MIN_OFF_STEPS) {
+            int fromMagnet = wrap(position - magnetPosition);
+            if (fromMagnet < SETTLE_STEPS || fromMagnet > stepsPerRot - SETTLE_STEPS) {
+                onMagnetEdge();
+            } else {
+                homingRequired = true; // on the magnet but nowhere near it: turned by hand
+            }
+        }
+        sensorOffSteps = detected ? 0 : MIN_OFF_STEPS;
+    }
+
+    // When searching for the magnet the distance isn't known yet: allow a turn and a half,
+    // then onMagnetEdge() sets the real distance.
+    stepsRemaining = homingRequired ? stepsPerRot + stepsPerRot / 2 : wrap(target - position);
+}
+
+void SplitFlapModule::advance() {
+    if (stepsRemaining <= 0) return;
+    step();
+    lastStepMicros = micros(); // after the write: a delayed step must not cut the next one short
+    stepsRemaining--;
+    stepsSinceEdge++;
+    stepsSincePoll++;
+
+    int fromMagnet = wrap(position - magnetPosition);
+    bool near = homingRequired || fromMagnet < NEAR_MAGNET || fromMagnet > stepsPerRot - NEAR_MAGNET;
+    // Always look on the last step, so an edge can't fall between two moves unseen
+    if (stepsRemaining == 0 || stepsSincePoll >= (near ? POLL_NEAR : POLL_FAR)) pollMagnet();
+
+    if (homed && ! homingRequired && stepsSinceEdge > stepsPerRot + MISSED_MAGNET) {
+        // The drum is not where we think it is: stalled, slipped or moved by hand
+        homingRequired = true;
+        stepsRemaining = stepsPerRot + stepsPerRot / 2;
+    } else if (stepsRemaining == 0 && homingRequired) {
+        // No magnet in a turn and a half: carry on uncorrected rather than spin forever
+        homingRequired = false;
+        homed = false;
+        stepsRemaining = wrap(target - position);
+    }
+}
+
+void SplitFlapModule::pollMagnet() {
+    int elapsed = stepsSincePoll;
+    stepsSincePoll = 0;
+    bool detected = false;
+    if (! readSensor(detected)) return; // unknown is not "off"
+
+    if (! detected) {
+        sensorOffSteps += elapsed;
+        return;
+    }
+    bool isEdge = sensorOffSteps >= MIN_OFF_STEPS;
+    sensorOffSteps = 0;
+    if (isEdge) onMagnetEdge();
+}
+
+void SplitFlapModule::onMagnetEdge() {
+    int error = wrap(magnetPosition - position); // + = the drum is further round than we counted
+    if (error > stepsPerRot / 2) error -= stepsPerRot;
+
+    stepsSinceEdge = 0;
+    homed = true;
+    magnetDetected();
+
+    if (homingRequired) {
+        homingRequired = false;
+        stepsRemaining = wrap(target - position);
+    } else {
+        // Already at or just past the target: stop here, don't go round again
+        stepsRemaining = (error < stepsRemaining) ? stepsRemaining - error : 0;
+    }
+}
+
 bool SplitFlapModule::readHallEffectSensor() {
+    bool detected = false;
+    return readSensor(detected) && detected;
+}
+
+bool SplitFlapModule::readSensor(bool &detected) {
     if (hasErrored) {
         return false;
     }
@@ -153,10 +256,12 @@ bool SplitFlapModule::readHallEffectSensor() {
         uint16_t inputState = 0;
 
         // Read the two bytes and combine them into a 16-bit value
-        inputState = wire->read();            // Read the lower byte
-        inputState |= (wire->read() << 8);    // Read the upper byte and shift it left
+        inputState = wire->read();         // Read the lower byte
+        inputState |= (wire->read() << 8); // Read the upper byte and shift it left
 
-        return (inputState & (1 << 15)) != 0; // If bit is 15, return HIGH, else LOW
+        // Bit 15 is the hall effect sensor
+        detected = (inputState & (1 << 15)) != 0;
+        return true;
     }
     return false;
 }

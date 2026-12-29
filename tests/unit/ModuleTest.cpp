@@ -1,6 +1,7 @@
 #include <SplitFlapModule.h>
 #include <cmath>
 #include <gtest/gtest.h>
+#include <map>
 class ModuleTest : public testing::Test {
   protected:
     TwoWire bus;
@@ -48,7 +49,8 @@ TEST_F(ModuleTest, StopReleasesCoilsAndStartPreservesLogicalPosition) {
     EXPECT_EQ(m.getPosition(), before);
     ASSERT_EQ(bus.writes.size(), 2u);
     EXPECT_EQ(state(1), 0xffe7);
-    // The next coil phase after resume is a known defect tracked separately.
+    m.step(); // resumes with the next phase, so the first step of a move really turns the motor (#51)
+    EXPECT_EQ(state(2), 0xfff3);
 }
 TEST_F(ModuleTest, SensorReadsHighBitAndRejectsShortReads) {
     SplitFlapModule m(32, 96, 3, 5, 37, &bus);
@@ -77,4 +79,131 @@ TEST_F(ModuleTest, CalibrationOffsetsWithinOneRotationAreApplied) {
         m.magnetDetected();
         EXPECT_EQ(m.getPosition(), 5 + offset);
     }
+}
+
+// A drum turned by a real coil sequence: it only moves when the phase advances, and can be
+// made to lose steps. The magnet covers steps 500-579 of 2048.
+class DrumTest : public testing::Test {
+  protected:
+    static constexpr int REV = 2048, MAGNET = 500, WIDTH = 80;
+    TwoWire bus;
+    int drum = 100, phase = -1, ignoreSteps = 0, coilWrites = 0;
+    void SetUp() override {
+        fakeMillis = 0;
+        fakeMicros = 0;
+        bus.onWrite = [this](uint8_t, uint16_t data) {
+            const std::map<uint16_t, int> phases = {{0xffe7, 0}, {0xfff3, 1}, {0xfff9, 2}, {0xffed, 3}};
+            auto found = phases.find(data);
+            if (found == phases.end()) return;
+            ++coilWrites;
+            int change = phase < 0 ? 0 : (found->second - phase + 4) % 4;
+            phase = found->second;
+            if (change == 3) change = -1;
+            if (change > 0 && ignoreSteps > 0) {
+                --ignoreSteps;
+                return;
+            }
+            drum = (drum + change + REV) % REV;
+        };
+        bus.sensorState = [this](uint8_t) { return drum >= MAGNET && drum < MAGNET + WIDTH; };
+    }
+    SplitFlapModule makeModule() {
+        SplitFlapModule m(32, REV, 0, 730, 37, &bus);
+        m.init();
+        return m;
+    }
+    void move(SplitFlapModule &m, int target) {
+        m.start();
+        m.beginMove(target);
+        while (m.isMoving()) m.advance();
+        m.stop();
+    }
+    // Where the drum really is, on the module's scale
+    int actual() const { return (drum - MAGNET + 730 + REV) % REV; }
+};
+TEST_F(DrumTest, HomingFindsTheMagnetThenGoesStraightToTheTarget) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 900);
+    EXPECT_NEAR(actual(), 900, 2);
+}
+TEST_F(DrumTest, HomingFromOnTopOfTheMagnetWaitsForTheNextEdge) {
+    drum = MAGNET + 40;
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 900);
+    EXPECT_NEAR(actual(), 900, 2);
+}
+TEST_F(DrumTest, ManyShortMovesLoseNoSteps) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 800);
+    const int before = actual();
+    for (int i = 1; i <= 100; ++i) move(m, 800 + i);
+    EXPECT_EQ(actual(), before + 100);
+    for (int i = 0; i < 100; ++i) move(m, 900); // idle while other modules move
+    EXPECT_EQ(actual(), before + 100);
+}
+TEST_F(DrumTest, WriteCountsAsFailedOnlyAfterThreeAttempts) {
+    auto m = makeModule();
+    bus.failNextWrites = 2;
+    m.start();
+    EXPECT_FALSE(m.getHasErrored());
+    bus.failNextWrites = 3;
+    m.start();
+    EXPECT_TRUE(m.getHasErrored());
+}
+TEST_F(DrumTest, SettlingOntoTheMagnetWhileStoppedIsCorrected) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 720);      // just short of the magnet, at 730
+    drum = MAGNET + 1; // released, the drum rolls on to it
+    move(m, 800);      // short, so that a missed magnet isn't noticed on the way
+    EXPECT_NEAR(actual(), 800, 4);
+}
+TEST_F(DrumTest, DrumTurnedByHandOntoTheMagnetIsHomedAgain) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 900);
+    drum = MAGNET + 10;
+    move(m, 1200);
+    EXPECT_NEAR(actual(), 1200, 2);
+}
+TEST_F(DrumTest, LostStepsAreCorrectedAtTheMagnet) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 900);
+    ignoreSteps = 30;
+    move(m, 850); // most of a turn, past the magnet
+    EXPECT_NEAR(actual(), 850, 2);
+}
+TEST_F(DrumTest, StalledDrumIsNoticedAndHomedAgain) {
+    auto m = makeModule();
+    m.requestHoming();
+    move(m, 900);
+    ignoreSteps = 400;
+    move(m, 850);
+    move(m, 1200);
+    EXPECT_NEAR(actual(), 1200, 2);
+}
+TEST_F(DrumTest, SearchGivesUpWithoutAMagnet) {
+    bus.sensorState = [](uint8_t) { return false; };
+    auto m = makeModule();
+    m.requestHoming();
+    coilWrites = 0;
+    move(m, 900);
+    EXPECT_LT(coilWrites, REV * 3);
+    EXPECT_EQ(m.getPosition(), 900); // still goes to the target, by its own count
+}
+TEST_F(DrumTest, OneFailedWriteIsRetriedAndTheSensorStaysInUse) {
+    auto m = makeModule();
+    m.requestHoming();
+    bus.failNextWrites = 1;
+    move(m, 900);
+    EXPECT_FALSE(m.getHasErrored());
+    bus.failNextWrites = 3; // every attempt of one write
+    move(m, 1000);
+    move(m, 900);
+    EXPECT_FALSE(m.getHasErrored());
+    EXPECT_NEAR(actual(), 900, 2);
 }

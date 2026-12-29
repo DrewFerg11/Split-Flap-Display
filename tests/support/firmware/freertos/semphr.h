@@ -1,7 +1,9 @@
 #pragma once
 #include <cstddef>
 #include <deque>
+#include <map>
 #include <set>
+#include <string>
 using SemaphoreHandle_t = int *;
 // Mutexes are tracked so tests can assert work happens while one is held.
 inline std::set<SemaphoreHandle_t> fakeMutexes;
@@ -40,8 +42,11 @@ inline void vTaskDelete(void *) {}
 // Tests set this to make the next N task creations fail (for example, out of memory).
 inline int fakeTaskCreateFailures = 0;
 inline int fakeTaskCreateCalls = 0;
-inline int xTaskCreatePinnedToCore(void (*fn)(void *), const char *, int, void *arg, int, void *, int) {
+// The core each named task was last pinned to
+inline std::map<std::string, int> fakeTaskCores;
+inline int xTaskCreatePinnedToCore(void (*fn)(void *), const char *name, int, void *arg, int, void *, int core) {
     ++fakeTaskCreateCalls;
+    fakeTaskCores[name] = core;
     if (fakeTaskCreateFailures > 0) {
         --fakeTaskCreateFailures;
         return 0;
