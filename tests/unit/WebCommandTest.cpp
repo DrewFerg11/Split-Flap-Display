@@ -145,6 +145,11 @@ TEST_F(WebCommandTest, HotspotKeepsLookingForTheNetworkUnlessInUse) {
     web->checkRebootRequired();
     EXPECT_EQ(ESP.restarts, 0);
     WiFi.online = true;
+    WiFi.hotspotUsers = 1; // joined while that attempt was running
+    web->checkWiFi();
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 0);
+    WiFi.hotspotUsers = 0;
     web->checkWiFi();
     web->checkRebootRequired();
     EXPECT_EQ(ESP.restarts, 1);

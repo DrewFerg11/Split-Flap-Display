@@ -161,13 +161,13 @@ static const unsigned long WIFI_ADDRESS_MS = 30000; // longer than connectToWifi
 void SplitFlapWebServer::checkWiFi() {
     if (connectionMode == 1) {
         if (WiFi.status() != WL_CONNECTED) retryWifi(WIFI_RETRY_MS);
-    } else if (wifiConfigured) {
-        // On the hotspot only because the network wasn't there, e.g. a router still starting up
+    } else if (wifiConfigured && WiFi.softAPgetStationNum() == 0) {
+        // On the hotspot only because the network wasn't there, e.g. a router still starting up.
+        // Not while someone is using the hotspot: retrying or restarting would disturb them.
         if (WiFi.status() == WL_CONNECTED) {
             Serial.println("Wi-Fi found");
             rebootRequired = true; // start again as a normal, connected boot
-        } else if (WiFi.softAPgetStationNum() == 0) {
-            // Not while someone is using the hotspot: it would disturb them
+        } else {
             retryWifi(HOTSPOT_RETRY_MS);
         }
     }
