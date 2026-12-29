@@ -96,8 +96,63 @@ TEST_F(WebCommandTest, WifiTimeoutAndReconnectUseRealNetworkLogic) {
     EXPECT_TRUE(web->connectToWifi());
     EXPECT_TRUE(WiFi.autoReconnect);
     WiFi.online = false;
+    WiFi.statusTick = 0;
+    WiFi.reconnects = 0;
+    fakeMillis += 5000;
     web->checkWiFi();
     EXPECT_EQ(WiFi.reconnects, 1);
+    web->checkWiFi(); // give that attempt time to finish
+    EXPECT_EQ(WiFi.reconnects, 1);
+}
+TEST_F(WebCommandTest, WifiIsRetriedDuringStartup) {
+    settings.putString("ssid", "network");
+    settings.putString("password", "pass");
+    WiFi.online = false;
+    WiFi.statusTick = 100;
+    WiFi.onlineAfterReconnects = 2;
+    EXPECT_TRUE(web->connectToWifi());
+    EXPECT_LT(fakeMillis, 20000u);
+}
+TEST_F(WebCommandTest, WaitingForAnAddressIsNotInterrupted) {
+    settings.putString("ssid", "network");
+    settings.putString("password", "pass");
+    WiFi.online = false;
+    WiFi.statusTick = 100;
+    WiFi.offlineStatus = WL_IDLE_STATUS;
+    EXPECT_FALSE(web->connectToWifi());
+    EXPECT_EQ(WiFi.reconnects, 0);
+}
+TEST_F(WebCommandTest, HotspotKeepsLookingForTheNetworkUnlessInUse) {
+    settings.putString("ssid", "network");
+    settings.putString("password", "pass");
+    WiFi.online = false;
+    WiFi.statusTick = 1000;
+    EXPECT_FALSE(web->connectToWifi());
+    web->startAccessPoint();
+    WiFi.statusTick = 0;
+    WiFi.reconnects = 0;
+    fakeMillis += 30000;
+    WiFi.hotspotUsers = 1;
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 0);
+    WiFi.hotspotUsers = 0;
+    web->checkWiFi();
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 1);
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 0);
+    WiFi.online = true;
+    web->checkWiFi();
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 1);
+}
+TEST_F(WebCommandTest, HotspotWithoutANetworkSetUpNeverRetries) {
+    WiFi.online = false;
+    EXPECT_FALSE(web->connectToWifi());
+    web->startAccessPoint();
+    fakeMillis += 60000;
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 0);
 }
 TEST_F(WebCommandTest, MissingTimezoneFileFallsBackToUtc) {
     settings.putString("timezone", "Local");

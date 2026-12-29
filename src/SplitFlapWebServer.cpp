@@ -154,14 +154,34 @@ int SplitFlapWebServer::getMode() {
     return settings.getInt("mode");
 }
 
+static const unsigned long WIFI_RETRY_MS = 5000;
+static const unsigned long HOTSPOT_RETRY_MS = 30000;
+static const unsigned long WIFI_ADDRESS_MS = 30000; // longer than connectToWifi() waits
+
 void SplitFlapWebServer::checkWiFi() {
     if (connectionMode == 1) {
-        if (WiFi.status() != WL_CONNECTED) {
-            Serial.println("Wi-Fi lost! Forcing reconnect...");
-            WiFi.disconnect();
-            WiFi.reconnect();
+        if (WiFi.status() != WL_CONNECTED) retryWifi(WIFI_RETRY_MS);
+    } else if (wifiConfigured) {
+        // On the hotspot only because the network wasn't there, e.g. a router still starting up
+        if (WiFi.status() == WL_CONNECTED) {
+            Serial.println("Wi-Fi found");
+            rebootRequired = true; // start again as a normal, connected boot
+        } else if (WiFi.softAPgetStationNum() == 0) {
+            // Not while someone is using the hotspot: it would disturb them
+            retryWifi(HOTSPOT_RETRY_MS);
         }
     }
+}
+
+// The Wi-Fi library gives up after one retry, so a single missed scan or refused login could
+// otherwise leave the display offline until it's restarted.
+void SplitFlapWebServer::retryWifi(unsigned long interval) {
+    // Idle means connected but still waiting for an address: don't cut that short
+    if (WiFi.status() == WL_IDLE_STATUS && interval < WIFI_ADDRESS_MS) interval = WIFI_ADDRESS_MS;
+    if (millis() - lastWifiAttempt < interval) return;
+    lastWifiAttempt = millis();
+    Serial.println("Retrying Wi-Fi");
+    WiFi.reconnect();
 }
 
 bool SplitFlapWebServer::loadWiFiCredentials() {
@@ -242,8 +262,10 @@ void SplitFlapWebServer::enableOta() {
 }
 
 bool SplitFlapWebServer::connectToWifi() {
-    if (loadWiFiCredentials()) {
+    wifiConfigured = loadWiFiCredentials();
+    if (wifiConfigured) {
         unsigned long startAttemptTime = millis();
+        lastWifiAttempt = startAttemptTime;
         const unsigned long timeout = 20000; // 20 seconds
         unsigned long lastPrintTime = startAttemptTime;
 
@@ -254,6 +276,7 @@ bool SplitFlapWebServer::connectToWifi() {
                 Serial.println("Wi-Fi connection failed! Timeout reached.");
                 return false; // Return false if unable to connect within the timeout
             }
+            retryWifi(WIFI_RETRY_MS);
             if ((millis() - lastPrintTime) > 1000) {
                 Serial.print(".");
                 lastPrintTime = millis();

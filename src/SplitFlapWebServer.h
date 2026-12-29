@@ -106,6 +106,7 @@ class SplitFlapWebServer {
     void setMultiInputString(String input) { multiInputString = input; }
 
     void setMode(int targetMode);
+    void retryWifi(unsigned long interval);
     void setMultiDelay(int input) { multiWordDelay = input; }
 
     unsigned long lastCheckDateTime;
@@ -134,6 +135,9 @@ class SplitFlapWebServer {
     bool rebootRequired;
     bool attemptReconnect;
     unsigned long lastCheckWifiTime;
+    unsigned long lastWifiAttempt = 0;
+    // A network has been set up, whether or not it can be reached
+    bool wifiConfigured = false;
     int wifiCheckInterval;
     AsyncWebServer server; // Declare server as a class member
 };
