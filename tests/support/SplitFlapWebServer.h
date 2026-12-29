@@ -26,6 +26,7 @@ class SplitFlapWebServer {
         wordIndex = (index + 2 < count) ? index + 2 : 0;
     }
     int getMode() const { return mode; }
+    void setDisplay(void *) {}
     void handleOta() { ++otaCalls; }
     void checkRebootRequired() { ++rebootChecks; }
     void init() {}

@@ -49,6 +49,8 @@ SplitFlapModule::SplitFlapModule(
     : address(I2Caddress), wire(wireBus), position(0), stepNumber(0), stepsPerRot(stepsPerFullRotation),
       charSetSize(charsetSize) {
     magnetPosition = magnetPos + stepOffset;
+    baseMagnetPosition = magnetPos;
+    sharedStepsPerRot = stepsPerFullRotation;
 
     chars = (charsetSize == 48) ? ExtendedChars : StandardChars;
     numChars = (charsetSize == 48) ? 48 : 37;
@@ -64,6 +66,7 @@ void SplitFlapModule::writeIO(uint16_t data) {
         error = wire->endTransmission();
     } while (error > 0 && ++attempts < WRITE_ATTEMPTS);
 
+    stats.i2cErrors += attempts;
     // A glitch must not switch this module's sensor off for good
     if (error == 0) hasErrored = false;
     if (error > 0 && ! hasErrored) {
@@ -80,14 +83,39 @@ void SplitFlapModule::writeIO(uint16_t data) {
     }
 }
 
-// Init Module, Setup IO Board
-void SplitFlapModule::init() {
+void SplitFlapModule::computeCharPositions() {
+    if (calibration.numChars == numChars) {
+        // Measured from the magnet edge. Uses the magnet position without this module's
+        // offset, so the offset setting still nudges a calibrated module.
+        for (int i = 0; i < numChars; i++) {
+            charPositions[i] = wrap(baseMagnetPosition + calibration.flapSteps[i]);
+        }
+        return;
+    }
     float stepSize = (float) stepsPerRot / (float) numChars;
     float currentPosition = 0;
     for (int i = 0; i < numChars; i++) {
         charPositions[i] = (int) currentPosition;
         currentPosition += stepSize;
     }
+}
+
+// Takes effect from the next move; must not be called during one.
+void SplitFlapModule::applyCalibration(const ModuleCalibration &newCalibration) {
+    if (calibration.enabled && ! newCalibration.enabled) stop();
+    calibration = newCalibration;
+    int newStepsPerRot = calibration.stepsPerRot > 0 ? calibration.stepsPerRot : sharedStepsPerRot;
+    if (newStepsPerRot != stepsPerRot) {
+        stepsPerRot = newStepsPerRot;
+        homingRequired = homingRequired || homed; // the old position was counted on a different scale
+        position = wrap(position);
+    }
+    computeCharPositions();
+}
+
+// Init Module, Setup IO Board
+void SplitFlapModule::init() {
+    computeCharPositions();
 
     uint16_t initState = 0b1111111111100001; // Pin 15 (17) as INPUT, Pins 1-4 as OUTPUT
     writeIO(initState);
@@ -132,6 +160,7 @@ void SplitFlapModule::start() {
 }
 
 void SplitFlapModule::step(bool updatePosition) {
+    if (! calibration.enabled) return;
     uint16_t stepState;
     switch (stepNumber) {
         case 0:
@@ -165,6 +194,7 @@ void SplitFlapModule::beginMove(int targetPosition) {
     bool detected = false;
     stepsRemaining = 0;
     stepsSincePoll = 0;
+    if (! calibration.enabled) return;
     if (readSensor(detected)) {
         if (detected && homed && sensorOffSteps >= MIN_OFF_STEPS) {
             int fromMagnet = wrap(position - magnetPosition);
@@ -197,10 +227,12 @@ void SplitFlapModule::advance() {
 
     if (homed && ! homingRequired && stepsSinceEdge > stepsPerRot + MISSED_MAGNET) {
         // The drum is not where we think it is: stalled, slipped or moved by hand
+        stats.missedMagnets++;
         homingRequired = true;
         stepsRemaining = stepsPerRot + stepsPerRot / 2;
     } else if (stepsRemaining == 0 && homingRequired) {
         // No magnet in a turn and a half: carry on uncorrected rather than spin forever
+        stats.homingFailures++;
         homingRequired = false;
         homed = false;
         stepsRemaining = wrap(target - position);
@@ -226,6 +258,8 @@ void SplitFlapModule::onMagnetEdge() {
     int error = wrap(magnetPosition - position); // + = the drum is further round than we counted
     if (error > stepsPerRot / 2) error -= stepsPerRot;
 
+    if (homed) stats.lastRevolution = stepsSinceEdge;
+    if (homed && ! homingRequired && abs(error) > stats.maxError) stats.maxError = abs(error);
     stepsSinceEdge = 0;
     homed = true;
     magnetDetected();

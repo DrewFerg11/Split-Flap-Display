@@ -91,12 +91,14 @@ FetchContent_MakeAvailable(arduinojson)
 foreach(variant IN ITEMS single dual)
     set(component_dir "${CMAKE_CURRENT_BINARY_DIR}/components-${variant}")
     foreach(file IN ITEMS JsonSetting.cpp JsonSetting.h JsonSettings.cpp JsonSettings.h
+            ModuleCalibration.cpp ModuleCalibration.h
             SplitFlapModule.cpp SplitFlapModule.h SplitFlapDisplay.cpp SplitFlapDisplay.h
             SplitFlapWebServer.cpp SplitFlapWebServer.h)
         configure_file("../src/${file}" "${component_dir}/${file}" COPYONLY)
     endforeach()
     add_library(components_${variant} STATIC
         "${component_dir}/JsonSetting.cpp" "${component_dir}/JsonSettings.cpp"
+        "${component_dir}/ModuleCalibration.cpp"
         "${component_dir}/SplitFlapModule.cpp" "${component_dir}/SplitFlapDisplay.cpp"
         "${component_dir}/SplitFlapWebServer.cpp"
         support/firmware/Background.cpp)

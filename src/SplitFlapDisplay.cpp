@@ -132,6 +132,19 @@ void SplitFlapDisplay::init() {
     scanI2cModules();
 
     for (int i = 0; i < numModules; i++) {
+        ModuleCalibration calibration;
+        if (loadModuleCalibration(i, calibration)) {
+            modules[i].applyCalibration(calibration);
+            Serial.printf("Module %d: %s\n", i, calibration.enabled ? "calibrated" : "DISABLED");
+            if (calibration.numChars != 0 && calibration.numChars != modules[i].getCharsetSize()) {
+                Serial.printf(
+                    "[WARN] Module %d: ignoring its %d flap positions, the charset has %d\n",
+                    i,
+                    calibration.numChars,
+                    modules[i].getCharsetSize()
+                );
+            }
+        }
         modules[i].init();
     }
 }
@@ -374,6 +387,7 @@ void SplitFlapDisplay::moveTo(int targetPositions[], float speed, bool releaseMo
 #endif
     // Main thread, so servicing Improv during the move is safe.
     moveModules(modules, numModules, targetPositions, speed, releaseMotors, stepsPerRot, maxVel, backgroundTick);
+    moveCount++;
 }
 
 void SplitFlapDisplay::moveModules(
@@ -394,8 +408,11 @@ void SplitFlapDisplay::moveModules(
     delay(startStopDelay);
 
     for (int i = 0; i < count; i++) {
-        targets[i] = constrain(targets[i], 0,
-                               stepsPerRot - 1); // Constrain to avoid errors with incorrect inputs
+        targets[i] = constrain(
+            targets[i],
+            0,
+            mods[i].getStepsPerRot() - 1
+        ); // Constrain to avoid errors with incorrect inputs
         mods[i].beginMove(targets[i]);
     }
 
@@ -439,6 +456,44 @@ void SplitFlapDisplay::stopMotors(SplitFlapModule *mods, int count) {
     for (int i = 0; i < count; i++) {
         mods[i].stop();
     }
+}
+
+bool SplitFlapDisplay::requestCalibration(const CalibrationRequest &request) {
+    if (calibrationPending) return false;
+    calibrationRequest = request;
+    calibrationPending = true; // last: hands calibrationRequest over to the main loop
+    return true;
+}
+
+void SplitFlapDisplay::serviceCalibration() {
+    if (! calibrationPending) return;
+    int targets[MAX_MODULES] = {0};
+
+    switch (calibrationRequest.action) {
+        case CalibrationAction::Home:
+            requestHomingAll();
+            for (int i = 0; i < numModules; i++) targets[i] = modules[i].getMagnetPosition();
+            moveTo(targets, calibrationRequest.speed);
+            break;
+        case CalibrationAction::Jog:
+            for (int i = 0; i < numModules; i++) {
+                targets[i] = (modules[i].getPosition() + calibrationRequest.steps[i]) % modules[i].getStepsPerRot();
+            }
+            moveTo(targets, calibrationRequest.speed);
+            break;
+        case CalibrationAction::Apply:
+            for (int i = 0; i < numModules; i++) {
+                if (! calibrationRequest.hasCalibration[i]) continue;
+                modules[i].applyCalibration(calibrationRequest.calibrations[i]);
+                if (! saveModuleCalibration(i, calibrationRequest.calibrations[i])) {
+                    Serial.printf("[ERROR] Could not store calibration for module %d\n", i);
+                }
+            }
+            break;
+    }
+
+    calibrationCount++;
+    calibrationPending = false;
 }
 
 void SplitFlapDisplay::setMqtt(SplitFlapMqtt *mqttHandler) {
@@ -505,6 +560,7 @@ void SplitFlapDisplay::moveToDual(int *targetPositions, float speed, bool releas
     }
 
     vSemaphoreDelete(doneSem);
+    moveCount++;
 }
 
 void SplitFlapDisplay::homeToStringDual(String row1, String row2, float speed, bool centering) {

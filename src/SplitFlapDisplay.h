@@ -4,6 +4,7 @@
 #include "SplitFlapModule.h"
 
 #include <Arduino.h>
+#include <atomic>
 
 #ifdef ENABLE_DUAL_I2C
 #define MAX_MODULES 16
@@ -40,6 +41,28 @@ class SplitFlapDisplay {
     int getWire1Count() const { return wire1Count; }
     int getCharsetSize() const { return charSetSize; }
     void setMqtt(SplitFlapMqtt *mqttHandler);
+
+    // Calibration. Requests arrive on the web server's task but motors may only be driven
+    // from the main loop, so one is parked here until serviceCalibration() picks it up.
+    enum class CalibrationAction {
+        Home,  // find the magnet and stop on it
+        Jog,   // move each module forward by steps[i]
+        Apply, // use and store calibrations[i] for modules where hasCalibration[i]
+    };
+    struct CalibrationRequest
+    {
+        CalibrationAction action = CalibrationAction::Home;
+        float speed = MAX_RPM;
+        int steps[MAX_MODULES] = {0};
+        bool hasCalibration[MAX_MODULES] = {false};
+        ModuleCalibration calibrations[MAX_MODULES];
+    };
+    bool requestCalibration(const CalibrationRequest &request);       // false while one is still running
+    void serviceCalibration();
+    bool isCalibrationBusy() const { return calibrationPending; }
+    uint32_t getCalibrationCount() const { return calibrationCount; } // finished requests
+    uint32_t getMoveCount() const { return moveCount; }               // finished moves of any kind
+    const SplitFlapModule &getModule(int index) const { return modules[index]; }
 
     // Static movement engine — operates on a subset of modules.
     // `idleCallback` runs every ~20ms during the move (used for Improv Wi-Fi).
@@ -94,4 +117,9 @@ class SplitFlapDisplay {
     int magnetPosition; // position of drum wheel when magnet is detected
 
     SplitFlapMqtt *mqtt = nullptr;
+
+    CalibrationRequest calibrationRequest;
+    std::atomic<bool> calibrationPending{false};
+    std::atomic<uint32_t> calibrationCount{0};
+    std::atomic<uint32_t> moveCount{0};
 };

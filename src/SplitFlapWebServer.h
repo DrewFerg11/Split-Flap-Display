@@ -1,6 +1,7 @@
 #pragma once
 
 #include "JsonSettings.h"
+#include "SplitFlapDisplay.h"
 #include "Version.h"
 
 #include <Arduino.h>
@@ -19,6 +20,7 @@ class SplitFlapWebServer {
     void init();
     void setTimezone();
     void checkRebootRequired();
+    void setDisplay(SplitFlapDisplay *input) { display = input; } // enables the /calibration API
 
     // Wifi Connectivity
     bool loadWiFiCredentials();
@@ -94,6 +96,10 @@ class SplitFlapWebServer {
 
   private:
     JsonSettings &settings;
+    SplitFlapDisplay *display = nullptr;
+
+    void registerCalibrationRoutes();
+    void sendCalibration(AsyncWebServerRequest *request);
 
     String decodeURIComponent(String encodedString);
     void setInputString(String input) { inputString = input; }

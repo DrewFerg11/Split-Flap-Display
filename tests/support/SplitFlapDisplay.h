@@ -20,6 +20,7 @@ class SplitFlapDisplay {
     void init() { ++initCalls; }
     void homeToString(String) { ++homeCalls; }
     void setMqtt(SplitFlapMqtt *) {}
+    void serviceCalibration() {}
     int getNumModules() const { return numModules; }
     int getCharsetSize() const { return 37; }
     void writeString(String value, float = MAX_RPM, bool = true) {

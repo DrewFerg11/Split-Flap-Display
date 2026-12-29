@@ -567,6 +567,8 @@ void SplitFlapWebServer::startWebServer() {
     })
     );
 
+    registerCalibrationRoutes();
+
     server.onNotFound(fourOhFour);
 
     server.begin();
@@ -610,4 +612,116 @@ String SplitFlapWebServer::decodeURIComponent(String encodedString) {
     decodedString.replace("%7E", "~");  // tilde
 
     return decodedString;
+}
+
+static void sendError(AsyncWebServerRequest *request, int status, const String &message) {
+    JsonDocument response;
+    response["type"] = "error";
+    response["message"] = message;
+    request->send(status, "application/json", response.as<String>());
+}
+
+void SplitFlapWebServer::sendCalibration(AsyncWebServerRequest *request) {
+    JsonDocument response;
+    response["busy"] = display->isCalibrationBusy();
+    response["completed"] = display->getCalibrationCount();
+    response["moves"] = display->getMoveCount();
+    JsonArray list = response["modules"].to<JsonArray>();
+    for (int i = 0; i < display->getNumModules(); i++) {
+        const SplitFlapModule &module = display->getModule(i);
+        const ModuleCalibration &calibration = module.getCalibration();
+        const ModuleStats &stats = module.getStats();
+        JsonObject entry = list.add<JsonObject>();
+        entry["index"] = i;
+        entry["enabled"] = calibration.enabled;
+        entry["stepsPerRot"] = calibration.stepsPerRot;
+        JsonArray flaps = entry["flaps"].to<JsonArray>();
+        for (int c = 0; c < calibration.numChars; c++) flaps.add((int) calibration.flapSteps[c]);
+        entry["homed"] = module.isHomed();
+        entry["position"] = module.getPosition();
+        entry["magnetPosition"] = module.getMagnetPosition();
+        entry["maxError"] = stats.maxError;
+        entry["lastRevolution"] = stats.lastRevolution;
+        entry["missedMagnets"] = stats.missedMagnets;
+        entry["homingFailures"] = stats.homingFailures;
+        entry["i2cErrors"] = stats.i2cErrors;
+    }
+    request->send(200, "application/json", response.as<String>());
+}
+
+void SplitFlapWebServer::registerCalibrationRoutes() {
+    // {"action":"home"} or {"action":"jog","steps":[one per module]}, optional "speed" in RPM.
+    // Registered before /calibration, whose handler would also match this longer path.
+    server.addHandler(
+        new AsyncCallbackJsonWebHandler("/calibration/move", [this](AsyncWebServerRequest *request, JsonVariant &json) {
+        if (request->method() != HTTP_POST) return sendError(request, 405, "Method Not Allowed");
+        if (! display) return sendError(request, 503, "Display not ready");
+
+        SplitFlapDisplay::CalibrationRequest command;
+        if (json["speed"].is<float>()) command.speed = json["speed"].as<float>();
+        String action = json["action"].as<String>();
+        if (action == "home") {
+            command.action = SplitFlapDisplay::CalibrationAction::Home;
+        } else if (action == "jog") {
+            command.action = SplitFlapDisplay::CalibrationAction::Jog;
+            JsonArray steps = json["steps"].as<JsonArray>();
+            if ((int) steps.size() != display->getNumModules()) {
+                return sendError(request, 400, "steps needs one value per module");
+            }
+            for (int i = 0; i < display->getNumModules(); i++) {
+                command.steps[i] = steps[i].as<int>();
+                if (command.steps[i] < 0 || command.steps[i] >= display->getModule(i).getStepsPerRot()) {
+                    return sendError(request, 400, "steps must be within one forward rotation");
+                }
+            }
+        } else {
+            return sendError(request, 400, "Unknown action");
+        }
+        if (! display->requestCalibration(command)) return sendError(request, 409, "Busy");
+        request->send(202, "application/json", "{\"type\":\"success\"}");
+    })
+    );
+
+    server.on("/calibration", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        if (! display) return sendError(request, 503, "Display not ready");
+        sendCalibration(request);
+    });
+
+    // {"modules":[{"index":0,"enabled":true,"stepsPerRot":2048,"flaps":[...]}]}. Fields left out keep
+    // their value, and the reply from GET /calibration can be posted back to restore it.
+    server.addHandler(
+        new AsyncCallbackJsonWebHandler("/calibration", [this](AsyncWebServerRequest *request, JsonVariant &json) {
+        if (request->method() != HTTP_POST) return sendError(request, 405, "Method Not Allowed");
+        if (! display) return sendError(request, 503, "Display not ready");
+        if (! json["modules"].is<JsonArray>()) return sendError(request, 400, "Invalid modules array");
+
+        SplitFlapDisplay::CalibrationRequest command;
+        command.action = SplitFlapDisplay::CalibrationAction::Apply;
+        for (JsonVariant entry : json["modules"].as<JsonArray>()) {
+            int index = entry["index"].is<int>() ? entry["index"].as<int>() : -1;
+            if (index < 0 || index >= display->getNumModules()) return sendError(request, 400, "Unknown module index");
+            ModuleCalibration calibration = display->getModule(index).getCalibration();
+            if (entry["enabled"].is<bool>()) calibration.enabled = entry["enabled"].as<bool>();
+            if (entry["stepsPerRot"].is<int>()) calibration.stepsPerRot = entry["stepsPerRot"].as<int>();
+            if (entry["flaps"].is<JsonArray>()) {
+                JsonArray flaps = entry["flaps"].as<JsonArray>();
+                if (flaps.size() != 0 && (int) flaps.size() != display->getCharsetSize()) {
+                    return sendError(request, 400, "flaps needs one value per character");
+                }
+                calibration.numChars = flaps.size();
+                for (int c = 0; c < calibration.numChars; c++) {
+                    // Checked before storing: a larger number would wrap around and could look valid
+                    if (! flaps[c].is<int16_t>()) return sendError(request, 400, "Invalid flap position");
+                    calibration.flapSteps[c] = flaps[c].as<int16_t>();
+                }
+            }
+            const char *problem = validateModuleCalibration(calibration);
+            if (problem) return sendError(request, 400, "Module " + String(index) + ": " + problem);
+            command.calibrations[index] = calibration;
+            command.hasCalibration[index] = true;
+        }
+        if (! display->requestCalibration(command)) return sendError(request, 409, "Busy");
+        request->send(202, "application/json", "{\"type\":\"success\"}");
+    })
+    );
 }
