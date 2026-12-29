@@ -10,7 +10,7 @@ struct WiFiFake
     bool online = true, ap = false, autoReconnect = false;
     int reconnects = 0, beginCalls = 0, offlineStatus = WL_DISCONNECTED, hotspotUsers = 0;
     int onlineAfterReconnects = 0; // comes online at this retry; 0: never by itself
-    unsigned long statusTick = 0; // every status() call moves the clock on by this much
+    unsigned long statusTick = 0;  // every status() call moves the clock on by this much
     int status() {
         fakeMillis += statusTick;
         return online ? WL_CONNECTED : offlineStatus;
