@@ -136,6 +136,14 @@ void SplitFlapDisplay::init() {
         if (loadModuleCalibration(i, calibration)) {
             modules[i].applyCalibration(calibration);
             Serial.printf("Module %d: %s\n", i, calibration.enabled ? "calibrated" : "DISABLED");
+            if (calibration.numChars != 0 && calibration.numChars != modules[i].getCharsetSize()) {
+                Serial.printf(
+                    "[WARN] Module %d: ignoring its %d flap positions, the charset has %d\n",
+                    i,
+                    calibration.numChars,
+                    modules[i].getCharsetSize()
+                );
+            }
         }
         modules[i].init();
     }

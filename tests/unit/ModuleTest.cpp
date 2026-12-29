@@ -240,6 +240,16 @@ TEST_F(DrumTest, MeasuredFlapPositionsAreUsedAndOffsetsStillNudgeThem) {
         EXPECT_NEAR(actual(), target - offset, 2);
     }
 }
+TEST_F(DrumTest, FlapPositionsForAnotherCharsetAreIgnored) {
+    SplitFlapModule m(32, REV, 0, 730, 37, &bus);
+    m.init();
+    const int evenlySpaced = m.getCharPosition('B');
+    ModuleCalibration c;
+    c.stepsPerRot = REV;
+    c.numChars = 48;
+    m.applyCalibration(c);
+    EXPECT_EQ(m.getCharPosition('B'), evenlySpaced);
+}
 TEST(ModuleCalibrationTest, SurvivesStorageAndRejectsNonsense) {
     Preferences::storage.clear();
     ModuleCalibration c, loaded;
