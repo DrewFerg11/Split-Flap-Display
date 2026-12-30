@@ -1,0 +1,9 @@
+e9076292d2d5b234d9bb697e2ced8ef4f46173381655e33d0a022ba42c0204e4  splitflap-esp32_n4-v1.5.1-app.bin
+daeffc08f6496d11b6990837e2ef452adb492293f0085229dd1faa0e5ba7e11f  splitflap-esp32_n4-v1.5.1-factory.bin
+2792e48c29cb1ae4ee8b96c74bf78bfee3be6c46fc5b00a724762b6b51e8ca8c  splitflap-esp32_n4-v1.5.1-web.bin
+7acabf4efe84508845d6fc9bf438fa5b8a66a4fd2b25050b1b6c7cf5c38cbb26  splitflap-esp32c3_n4-v1.5.1-app.bin
+662194e029c474a9fd2bd5129e856b947615bd591cca3df41711e0dbf789bea9  splitflap-esp32c3_n4-v1.5.1-factory.bin
+cad83d896aaf0a8208dcdc4e11dd36d9f66a14547403b58906093ce3ec602e43  splitflap-esp32c3_n4-v1.5.1-web.bin
+fef2a3b9113098ef565921788f27999b63a8671ddd4af0b436c9df309f01f51b  splitflap-esp32s3_n4r2-v1.5.1-app.bin
+36fae773709c3bba9690a75397c1c1735f849ddb9de9eb85c7f879b95b7991c3  splitflap-esp32s3_n4r2-v1.5.1-factory.bin
+1b7bfc7972161c7795efb02baad206b87f48e7c774b6ffb97fa4bbb28a2e5715  splitflap-esp32s3_n4r2-v1.5.1-web.bin
