@@ -34,3 +34,14 @@ To check every letter, use **Accuracy Test** on the display's main page.
 **Display Offset**, under the advanced settings, does the same for all modules at once.
 
 Offsets also work after using the calibration tool, for example to nudge one module.
+
+## Switch off a broken module
+
+If a module is broken, switch it off so its motor never turns. On the settings page, press **On** below its offset, so it says **Off**. It works right away, and the display remembers it after a restart. The calibration tool skips modules that are off.
+
+Press it again after the repair, then calibrate the module.
+
+Releases after v1.5.0 have this button. It's part of the display's web page, which **Update Firmware Only** doesn't update.
+
+!!! warning "A full install switches every module on again"
+    The display turns all its modules when it first starts. Unplug the motor of a broken module before a full install.

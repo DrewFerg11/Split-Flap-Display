@@ -526,13 +526,28 @@
                     x-for="(val, i) in wireOffsetArray"
                     :key="`wire-off-${i}`"
                 >
-                    <input
-                        type="number"
-                        class="no-buttons w-full p-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
-                        :value="wireOffsetArray[i]"
-                        @input="setWireOffset(i, $event.target.value)"
-                        placeholder="e.g. 0"
-                    />
+                    <div>
+                        <input
+                            type="number"
+                            class="no-buttons w-full p-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
+                            :value="wireOffsetArray[i]"
+                            @input="setWireOffset(i, $event.target.value)"
+                            placeholder="e.g. 0"
+                        />
+                        <template x-if="moduleAt(1, i)">
+                            <button
+                                type="button"
+                                role="switch"
+                                class="w-full mt-1 py-1 text-sm rounded-md cursor-pointer transition-colors disabled:opacity-40"
+                                :class="moduleAt(1, i)?.enabled ? 'bg-neutral-600 hover:bg-neutral-500 text-gray-100' : 'bg-red-700 hover:bg-red-600 text-white'"
+                                :aria-checked="moduleAt(1, i)?.enabled ? 'true' : 'false'"
+                                :aria-label="`Module ${moduleAt(1, i)?.index + 1}`"
+                                :disabled="switching"
+                                @click="toggleModule(moduleAt(1, i))"
+                                x-text="moduleAt(1, i)?.enabled ? 'On' : 'Off'"
+                            ></button>
+                        </template>
+                    </div>
                 </template>
             </div>
             <div
@@ -620,13 +635,28 @@
                             x-for="(val, i) in wire1OffsetArray"
                             :key="`wire1-off-${i}`"
                         >
-                            <input
-                                type="number"
-                                class="no-buttons w-full p-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
-                                :value="wire1OffsetArray[i]"
-                                @input="setWire1Offset(i, $event.target.value)"
-                                placeholder="e.g. 0"
-                            />
+                            <div>
+                                <input
+                                    type="number"
+                                    class="no-buttons w-full p-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
+                                    :value="wire1OffsetArray[i]"
+                                    @input="setWire1Offset(i, $event.target.value)"
+                                    placeholder="e.g. 0"
+                                />
+                                <template x-if="moduleAt(2, i)">
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        class="w-full mt-1 py-1 text-sm rounded-md cursor-pointer transition-colors disabled:opacity-40"
+                                        :class="moduleAt(2, i)?.enabled ? 'bg-neutral-600 hover:bg-neutral-500 text-gray-100' : 'bg-red-700 hover:bg-red-600 text-white'"
+                                        :aria-checked="moduleAt(2, i)?.enabled ? 'true' : 'false'"
+                                        :aria-label="`Module ${moduleAt(2, i)?.index + 1}`"
+                                        :disabled="switching"
+                                        @click="toggleModule(moduleAt(2, i))"
+                                        x-text="moduleAt(2, i)?.enabled ? 'On' : 'Off'"
+                                    ></button>
+                                </template>
+                            </div>
                         </template>
                     </div>
                     <div

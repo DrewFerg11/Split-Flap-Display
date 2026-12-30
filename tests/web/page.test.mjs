@@ -162,6 +162,45 @@ test("a negative offset can be typed for a module in the second row", async () =
         assert.equal(p.settings.wire1Offsets, typed);
     }
 });
+test("a module is switched on the display, counting both rows", async () => {
+    let reply = { type: "success" };
+    const { model: p, requests } = await page(async (url, options) => ({
+        json: async () =>
+            url === "/calibration" && !options
+                ? {
+                      modules: [0, 1, 2, 3, 4, 5].map((index) => ({
+                          index,
+                          enabled: index !== 1,
+                          flaps: [],
+                      })),
+                  }
+                : reply,
+    }));
+    p.settings.wire1Addresses = "32,33";
+    p.settings.wire1Offsets = "0,0";
+    await p.loadModules();
+    assert.equal(p.moduleAt(1, 1).enabled, false);
+    assert.equal(p.moduleAt(2, 1).index, 5);
+
+    await p.toggleModule(p.moduleAt(2, 1));
+    assert.equal(requests.at(-1)[0], "/calibration");
+    assert.deepEqual(payload(requests.at(-1)), {
+        modules: [{ index: 5, enabled: false }],
+    });
+    assert.equal(p.moduleAt(2, 1).enabled, false);
+
+    reply = { type: "error", message: "Busy" };
+    await p.toggleModule(p.moduleAt(2, 1));
+    assert.equal(p.moduleAt(2, 1).enabled, false);
+    assert.equal(p.dialog.type, "error");
+    assert.equal(p.switching, false);
+
+    // The numbers no longer match the display's until it restarts
+    p.removeWireModule();
+    assert.equal(p.moduleAt(2, 1), undefined);
+    p.addWire1Module();
+    assert.equal(p.moduleAt(2, 1), undefined);
+});
 test("the offset help gives the size of a flap for the character set", async () => {
     const { model: p } = await page();
     p.settings.stepsPerRot = 2048;
