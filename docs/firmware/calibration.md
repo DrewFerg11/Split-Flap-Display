@@ -37,9 +37,11 @@ Offsets also work after using the calibration tool, for example to nudge one mod
 
 ## Switch off a broken module
 
-If a module is broken, switch it off so its motor never turns. This needs firmware newer than v1.5.0. On the settings page, press **On** below its offset, so it says **Off**. It works right away, and the display remembers it after a restart. The calibration tool skips modules that are off.
+If a module is broken, switch it off so its motor never turns. On the settings page, press **On** below its offset, so it says **Off**. It works right away, and the display remembers it after a restart. The calibration tool skips modules that are off.
 
 Press it again after the repair, then calibrate the module.
+
+Releases after v1.5.0 have this button. It's part of the display's web page, which **Update Firmware Only** doesn't update.
 
 !!! warning "A full install switches every module on again"
     The display turns all its modules when it first starts. Unplug the motor of a broken module before a full install.
