@@ -2,7 +2,7 @@
 #
 # Produces two manifests as release assets:
 #   manifest.json       - full factory flash (bootloader+partitions+otadata+app+littlefs), erases settings
-#   manifest-app.json   - app-only update, preserves littlefs/settings
+#   manifest-app.json   - in-place update (app+littlefs), preserves settings and calibration
 #
 # Usage: generate_manifest.py <version> <download-base-url> <out-dir>
 
@@ -31,16 +31,26 @@ def asset_name(env, version, kind):
 # never actually boots, silently leaving the board on its old firmware.
 OTA_APP_OFFSETS = [0x10000, 0x190000]
 
+# The display's web pages: the littlefs image, in the partition named "spiffs".
+# Settings and calibration are in NVS, which an update doesn't write.
+WEB_OFFSET = 0x310000
 
-def build_manifest(version, download_base_url, kind, offsets):
+# (kind of image, offset) for every part a manifest writes
+FACTORY_PARTS = [("factory", 0)]
+UPDATE_PARTS = [("app", offset) for offset in OTA_APP_OFFSETS] + [("web", WEB_OFFSET)]
+
+
+def build_manifest(version, download_base_url, parts):
     builds = []
+    base = download_base_url.rstrip("/") + "/"
     for board in load_boards():
-        filename = asset_name(board["env"], version, kind)
-        path = download_base_url.rstrip("/") + "/" + filename
         builds.append(
             {
                 "chipFamily": board["chipFamily"],
-                "parts": [{"path": path, "offset": offset} for offset in offsets],
+                "parts": [
+                    {"path": base + asset_name(board["env"], version, kind), "offset": offset}
+                    for kind, offset in parts
+                ],
             }
         )
     return {
@@ -75,8 +85,8 @@ def main():
 
     version, download_base_url, out_dir = sys.argv[1], sys.argv[2], sys.argv[3]
 
-    factory = build_manifest(version, download_base_url, "factory", offsets=[0])
-    app = build_manifest(version, download_base_url, "app", offsets=OTA_APP_OFFSETS)
+    factory = build_manifest(version, download_base_url, FACTORY_PARTS)
+    app = build_manifest(version, download_base_url, UPDATE_PARTS)
 
     with open(out_dir + "/manifest.json", "w") as f:
         json.dump(factory, f, indent=2)

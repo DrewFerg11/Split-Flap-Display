@@ -18,7 +18,7 @@ A printed drum is never perfectly even. With one offset, some letters can be rig
 
 [split-flap-calibrator](https://github.com/DrewFerg11/split-flap-calibrator) turns each module, watches the flaps fall through a webcam and saves a stop for every letter. It runs on your computer, for example with Docker, and has its own web page. Follow its [guide for this display](https://github.com/DrewFerg11/split-flap-calibrator/blob/main/docs/split-flap-display.md).
 
-The stops are stored on the display. They stay after a restart, an app-only firmware update and a reset of the settings. A full install erases them.
+The stops are stored on the display. They stay after a restart, **Update Firmware Only** and a reset of the settings. A full install erases them.
 
 ## By hand
 
@@ -41,7 +41,7 @@ If a module is broken, switch it off so its motor never turns. On the settings p
 
 Press it again after the repair, then calibrate the module.
 
-Releases after v1.5.0 have this button. It's part of the display's web page, which **Update Firmware Only** doesn't update.
+Releases after v1.5.0 have this button.
 
 !!! warning "A full install switches every module on again"
     The display turns all its modules when it first starts. Unplug the motor of a broken module before a full install.
