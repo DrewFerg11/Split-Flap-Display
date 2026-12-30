@@ -71,7 +71,7 @@
     Set an OTA password in the settings page, then add that password as the `auth` flag in `platformio.ini` and use an `*_ota` environment (e.g. `esp32_n4_ota`) for subsequent uploads.
 
 ??? question "Can I stop other people on my network from changing the display?"
-    Yes — set an **Admin Password** on the settings page. From then on, the display asks for it before anyone can change the text, the settings or the calibration. Your browser remembers it.
+    Yes — set an **Admin Password** on the settings page. From then on, the display asks for it before anyone can change the text, the settings or the calibration. The page keeps it until you close or reload it.
 
     - **It isn't encrypted.** The display has no HTTPS, so someone who can read your network traffic can also read the password. Don't use one you use anywhere else.
     - **Looking stays open:** anyone on your network can still open the page and see the settings, but not the saved passwords.

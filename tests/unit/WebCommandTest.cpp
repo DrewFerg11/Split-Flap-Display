@@ -119,8 +119,9 @@ TEST_F(WebCommandTest, EveryChangeNeedsTheAdminPasswordOnceSet) {
 }
 TEST_F(WebCommandTest, AdminPasswordsThatAHeaderCannotCarryAreRefused) {
     std::string longest(64, 'x');
-    for (std::string bad :
-         {"\"two words\"", "\"gr\u00fcn\"", "\"a\\nb\"", "null", "12", ("\"x" + longest + "\"").c_str()}) {
+    for (const std::string &bad : std::vector<std::string>{
+             "\"two words\"", "\"gr\u00fcn\"", "\"a\\nb\"", "null", "12", "\"x" + longest + "\""
+         }) {
         auto response = request("/settings", ("{\"name\":\"New\",\"adminPass\":" + bad + "}").c_str());
         EXPECT_EQ(response.status, 400) << bad;
         EXPECT_NE(std::string(response.body.c_str()).find(R"("key":"adminPass")"), std::string::npos) << bad;

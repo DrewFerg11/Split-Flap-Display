@@ -3,17 +3,7 @@ window.Alpine = Alpine;
 
 const PASSWORDS = ["password", "mqtt_pass", "otaPass", "adminPass"];
 
-// Kept in this browser, so it's only asked for once
-let adminPassword = "";
-try {
-    adminPassword = localStorage.getItem("adminPassword") || "";
-} catch {} // storage is blocked: until the page is closed
-function rememberAdminPassword(password) {
-    adminPassword = password;
-    try {
-        localStorage.setItem("adminPassword", password);
-    } catch {}
-}
+let adminPassword = ""; // only until the page is closed: a browser would store it unencrypted
 
 document.addEventListener("alpine:init", () => {
     Alpine.data("page", (type) => ({
@@ -329,10 +319,10 @@ document.addEventListener("alpine:init", () => {
                 });
                 if (res.status !== 401) return res;
                 const wrong = adminPassword !== "";
-                rememberAdminPassword("");
+                adminPassword = "";
                 const entered = await this.askAdminPassword(wrong);
                 if (entered === null) return res; // cancelled
-                rememberAdminPassword(entered);
+                adminPassword = entered;
             }
         },
 
@@ -576,7 +566,7 @@ document.addEventListener("alpine:init", () => {
                     this.errors = data.errors || {};
                     if (data.type === "success") {
                         if (changes.adminPass !== undefined) {
-                            rememberAdminPassword(changes.adminPass);
+                            adminPassword = changes.adminPass;
                         }
                         PASSWORDS.forEach((key) => {
                             if (!changes[key]) return;
@@ -609,7 +599,7 @@ document.addEventListener("alpine:init", () => {
                             data.type,
                             data.persistent,
                         );
-                        if (data.type !== "error") rememberAdminPassword("");
+                        if (data.type !== "error") adminPassword = "";
                         this.loadSettings();
                     })
                     .catch(() => {
