@@ -5,9 +5,9 @@ name: CI / Labeler
 # release notes group them per .github/release.yml without anyone hand-labeling.
 # Purely additive: it never removes existing labels, so a manual label always wins.
 #
-# PRs from forks and from Dependabot are skipped: their token can't add labels,
-# and GitHub blocks pull_request_target, which could, on public repositories.
-# Label fork PRs by hand; Dependabot labels its own.
+# PRs from forks and from Dependabot are skipped, because their token can't add
+# labels. pull_request_target would give them one that can, but GitHub blocks that
+# trigger on public repositories. Label fork PRs by hand.
 
 on:
   pull_request:
@@ -46,10 +46,14 @@ jobs:
             const title = context.payload.pull_request.title || "";
             // Match a leading "type" with optional "(scope)" and optional "!":
             //   feat: ...   fix(api): ...   docs!: ...
+            // Otherwise use the branch name, unless the PR already has one of
+            // these labels.
             const branch = context.payload.pull_request.head.ref;
+            const existing = context.payload.pull_request.labels.map((l) => l.name);
+            const grouped = Object.values(MAP).some((l) => existing.includes(l));
             const m =
               title.match(/^\s*(\w+)(?:\([^)]*\))?!?:/) ||
-              branch.match(/^(\w+)\//);
+              (!grouped && branch.match(/^(\w+)\//));
             if (!m) {
               core.info(`No known prefix in "${title}" or "${branch}"`);
               return;
@@ -63,7 +67,6 @@ jobs:
 
             const { owner, repo } = context.repo;
             const issue_number = context.payload.pull_request.number;
-            const existing = context.payload.pull_request.labels.map((l) => l.name);
             if (existing.includes(label)) {
               core.info(`Label "${label}" already present; nothing to do.`);
               return;
