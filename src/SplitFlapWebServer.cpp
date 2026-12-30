@@ -335,7 +335,26 @@ void SplitFlapWebServer::startMDNS() {
     Serial.println("mDNS: http://" + settings.getString("mdns") + ".local");
 }
 
+static void sendError(AsyncWebServerRequest *request, int status, const String &message) {
+    JsonDocument response;
+    response["type"] = "error";
+    response["message"] = message;
+    request->send(status, "application/json", response.as<String>());
+}
+
 void SplitFlapWebServer::startWebServer() {
+    // Runs before every handler, so a new one is protected too. Reading needs no password.
+    server.addMiddleware([this](AsyncWebServerRequest *request, ArMiddlewareNext next) {
+        if (request->method() != HTTP_GET && request->method() != HTTP_HEAD) {
+            String adminPass = settings.getString("adminPass");
+            const AsyncWebHeader *entered = request->getHeader("X-Admin-Password");
+            if (adminPass != "" && (! entered || entered->value() != adminPass)) {
+                return sendError(request, 401, "Admin password required");
+            }
+        }
+        next();
+    });
+
     server.on("/", HTTP_GET, [this](AsyncWebServerRequest *request) { request->redirect("/index.html"); });
 
     File root = LittleFS.open("/");
@@ -649,13 +668,6 @@ String SplitFlapWebServer::decodeURIComponent(String encodedString) {
     decodedString.replace("%7E", "~");  // tilde
 
     return decodedString;
-}
-
-static void sendError(AsyncWebServerRequest *request, int status, const String &message) {
-    JsonDocument response;
-    response["type"] = "error";
-    response["message"] = message;
-    request->send(status, "application/json", response.as<String>());
 }
 
 void SplitFlapWebServer::sendCalibration(AsyncWebServerRequest *request) {

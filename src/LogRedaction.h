@@ -2,7 +2,7 @@
 
 #include <ArduinoJson.h>
 
-static const char *const SECRET_KEYS[] = {"password", "mqtt_pass", "otaPass"};
+static const char *const SECRET_KEYS[] = {"password", "mqtt_pass", "otaPass", "adminPass"};
 
 // Only log a redacted copy of settings; never modify the request being saved.
 inline void redactSecrets(JsonDocument &document) {

@@ -232,6 +232,111 @@ test("saved passwords stay unless they are changed or removed", async () => {
     p.removePassword("mqtt_pass");
     assert.equal((await saved()).mqtt_pass, "");
 });
+function lockedDisplay(password) {
+    const sent = [];
+    const fetchImpl = async (path, { headers }) => {
+        const entered = headers["X-Admin-Password"];
+        sent.push([path, entered]);
+        const ok = entered === password;
+        return {
+            status: ok ? 200 : 401,
+            json: async () => ({
+                type: ok ? "success" : "error",
+                message: ok ? "Done" : "Admin password required",
+            }),
+        };
+    };
+    return { sent, fetchImpl };
+}
+test("a change asks for the admin password once", async () => {
+    const { sent, fetchImpl } = lockedDisplay("s3cret");
+    const { model: p } = await page(fetchImpl);
+    p.singleWord = "HELLO";
+    p.updateDisplay();
+    await settle();
+    assert.equal(p.unlock.show, true);
+    assert.equal(p.unlock.wrong, false);
+    assert.equal(p.dialog.show, false);
+
+    p.closeUnlock("grün"); // can't be sent, so it isn't tried
+    assert.equal(p.unlock.wrong, true);
+    p.closeUnlock("wrong");
+    await settle();
+    assert.equal(p.unlock.show, true);
+    assert.equal(p.unlock.wrong, true);
+    p.closeUnlock("s3cret");
+    await settle();
+    assert.equal(p.unlock.show, false);
+    assert.equal(p.dialog.message, "Done");
+    assert.deepEqual(sent, [
+        ["/text", undefined],
+        ["/text", "wrong"],
+        ["/text", "s3cret"],
+    ]);
+
+    p.settings.mode = 2;
+    p.updateDisplay();
+    await settle();
+    assert.equal(p.unlock.show, false);
+    assert.equal(p.dialog.type, "success");
+    assert.deepEqual(sent.at(-1), ["/settings", "s3cret"]);
+});
+test("both pages show the one password dialog", async () => {
+    const { model: p } = await page();
+    assert.match(p.unlockDialog, /id="unlockPassword"/);
+    assert.match(p.unlockText, /needs its admin password/);
+    p.unlock.wrong = true;
+    assert.match(p.unlockText, /isn't right/);
+    for (const name of ["index.html", "settings.html"]) {
+        const html = await readFile(
+            new URL(`../../src/web/${name}`, import.meta.url),
+            "utf8",
+        );
+        assert.equal(html.match(/x-html="unlockDialog"/g)?.length, 1, name);
+        assert.doesNotMatch(html, /unlockPassword/, name);
+    }
+});
+test("cancelling the admin password changes nothing and says why", async () => {
+    const { sent, fetchImpl } = lockedDisplay("s3cret");
+    const { model: p } = await page(fetchImpl);
+    p.save();
+    await settle();
+    assert.equal(p.saving, true);
+    p.closeUnlock("wrong");
+    await settle();
+    p.closeUnlock(null);
+    await settle();
+    assert.equal(p.unlock.show, false);
+    assert.equal(p.saving, false);
+    assert.equal(p.dialog.type, "error");
+    assert.match(p.dialog.message, /Admin password/);
+
+    p.save(); // starts again, without the wrong one
+    await settle();
+    assert.equal(p.unlock.wrong, false);
+    assert.deepEqual(sent, [
+        ["/settings", undefined],
+        ["/settings", "wrong"],
+        ["/settings", undefined],
+    ]);
+});
+test("a new admin password is used right away, and forgotten when removed", async () => {
+    const { model: p, requests } = await page();
+    p.settings.adminPass = "first";
+    p.save();
+    await settle();
+    assert.equal(payload(requests.at(-1)).adminPass, "first");
+    assert.equal(p.settings.adminPass, "");
+
+    p.removePassword("adminPass");
+    p.save();
+    await settle();
+    assert.equal(requests.at(-1)[1].headers["X-Admin-Password"], "first");
+    assert.equal(payload(requests.at(-1)).adminPass, "");
+    p.save();
+    await settle();
+    assert.equal("X-Admin-Password" in requests.at(-1)[1].headers, false);
+});
 test("the offset help gives the size of a flap for the character set", async () => {
     const { model: p } = await page();
     p.settings.stepsPerRot = 2048;

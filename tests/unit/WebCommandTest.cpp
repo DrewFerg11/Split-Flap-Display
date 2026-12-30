@@ -21,8 +21,9 @@ class WebCommandTest : public testing::Test {
         web = std::make_unique<SplitFlapWebServer>(settings);
         web->startWebServer();
     }
-    AsyncWebServerRequest request(const char *path, const char *json, int method = HTTP_POST) {
-        return AsyncWebServer::active->request(path, json, method);
+    AsyncWebServerRequest
+    request(const char *path, const char *json, int method = HTTP_POST, const char *adminPassword = nullptr) {
+        return AsyncWebServer::active->request(path, json, method, adminPassword);
     }
 };
 TEST_F(WebCommandTest, SingleAndMultipleCommandsUpdateRealApplicationState) {
@@ -89,6 +90,46 @@ TEST_F(WebCommandTest, SavedPasswordsAreNamedButNeverSent) {
     // An empty one removes it
     EXPECT_EQ(request("/settings", R"({"mqtt_pass":""})").status, 200);
     EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "");
+}
+TEST_F(WebCommandTest, EveryChangeNeedsTheAdminPasswordOnceSet) {
+    const char *text = R"({"mode":"single","words":["NEW"]})";
+    EXPECT_EQ(request("/text", R"({"mode":"single","words":["OLD"]})").status, 200);
+    EXPECT_EQ(request("/settings", R"({"adminPass":"s3cret!"})").status, 200);
+
+    for (const char *path : {"/text", "/settings", "/settings/reset", "/calibration", "/calibration/move", "/later"}) {
+        for (const char *wrong : {(const char *) nullptr, "", "S3cret!", "s3cret"}) {
+            auto refused = request(path, text, HTTP_POST, wrong);
+            EXPECT_EQ(refused.status, 401) << path;
+            EXPECT_STREQ(refused.body.c_str(), R"({"type":"error","message":"Admin password required"})");
+        }
+    }
+    EXPECT_STREQ(web->getInputString().c_str(), "OLD");
+    EXPECT_STREQ(settings.getString("adminPass").c_str(), "s3cret!");
+
+    // Reading stays open, and never has the password in it
+    auto page = request("/settings", "", HTTP_GET);
+    EXPECT_EQ(page.status, 200);
+    EXPECT_EQ(std::string(page.body.c_str()).find("s3cret!"), std::string::npos);
+    EXPECT_NE(std::string(page.body.c_str()).find(R"("savedPasswords":["adminPass"])"), std::string::npos);
+
+    EXPECT_EQ(request("/text", text, HTTP_POST, "s3cret!").status, 200);
+    EXPECT_STREQ(web->getInputString().c_str(), "NEW");
+    EXPECT_EQ(request("/settings", R"({"adminPass":""})", HTTP_POST, "s3cret!").status, 200);
+    EXPECT_EQ(request("/text", text).status, 200);
+}
+TEST_F(WebCommandTest, AdminPasswordsThatAHeaderCannotCarryAreRefused) {
+    std::string longest(64, 'x');
+    for (const std::string &bad : std::vector<std::string>{
+             "\"two words\"", "\"gr\u00fcn\"", "\"a\\nb\"", "null", "12", "\"x" + longest + "\""
+         }) {
+        auto response = request("/settings", ("{\"name\":\"New\",\"adminPass\":" + bad + "}").c_str());
+        EXPECT_EQ(response.status, 400) << bad;
+        EXPECT_NE(std::string(response.body.c_str()).find(R"("key":"adminPass")"), std::string::npos) << bad;
+    }
+    EXPECT_STREQ(settings.getString("adminPass").c_str(), "");
+    EXPECT_STREQ(settings.getString("name").c_str(), "Default");
+    EXPECT_EQ(request("/settings", ("{\"adminPass\":\"" + longest + "\"}").c_str()).status, 200);
+    EXPECT_EQ(request("/text", R"({"mode":"single","words":["A"]})", HTTP_POST, longest.c_str()).status, 200);
 }
 TEST_F(WebCommandTest, HardwareSettingsRestartTheDisplayOnlyWhenTheyChange) {
     auto restarts = [&](const char *json) {

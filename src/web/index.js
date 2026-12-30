@@ -1,6 +1,63 @@
 import Alpine from "alpinejs";
 window.Alpine = Alpine;
 
+const PASSWORDS = ["password", "mqtt_pass", "otaPass", "adminPass"];
+
+let adminPassword = ""; // only until the page is closed: a browser would store it unencrypted
+
+// Asks for the admin password when the display wants it. Both pages show it with x-html.
+const UNLOCK_DIALOG = `
+    <div
+        x-show="unlock.show"
+        x-cloak
+        @keydown.escape.window="unlock.show && closeUnlock(null)"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur bg-black/50"
+    >
+        <form
+            class="bg-neutral-800 text-white rounded-lg shadow-lg p-6 max-w-md w-full"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="unlockTitle"
+            @submit.prevent="closeUnlock(unlock.password)"
+        >
+            <label
+                id="unlockTitle"
+                for="unlockPassword"
+                class="block text-xl font-bold"
+                >Admin password</label
+            >
+            <p
+                class="mt-2 text-sm"
+                x-text="unlockText"
+                :class="{'text-red-400': unlock.wrong}"
+            ></p>
+            <input
+                class="w-full p-3 mt-4 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
+                type="password"
+                id="unlockPassword"
+                autocomplete="current-password"
+                x-model="unlock.password"
+                x-effect="unlock.show && setTimeout(() => $el.focus(), 50)"
+            />
+            <div class="flex gap-2 mt-4">
+                <button
+                    type="button"
+                    class="grow p-3 text-lg font-semibold rounded-md bg-neutral-600 hover:bg-neutral-500"
+                    @click="closeUnlock(null)"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    class="grow p-3 text-lg font-semibold rounded-md bg-green-600 hover:bg-green-500"
+                >
+                    OK
+                </button>
+            </div>
+        </form>
+    </div>
+`;
+
 document.addEventListener("alpine:init", () => {
     Alpine.data("page", (type) => ({
         get header() {
@@ -22,6 +79,13 @@ document.addEventListener("alpine:init", () => {
             mode: 2,
             dateFormat: "ddd dd/MM",
             timeFormat: "HH:mm",
+        },
+        unlock: { show: false, password: "", wrong: false, done: null },
+        unlockDialog: UNLOCK_DIALOG,
+        get unlockText() {
+            return this.unlock.wrong
+                ? "That password isn't right. Try again."
+                : "This display needs its admin password for changes.";
         },
         errors: {},
         savedPasswords: [], // names only: the display doesn't send the passwords
@@ -250,14 +314,10 @@ document.addEventListener("alpine:init", () => {
             }
             this.stopAccuracyTest();
             this.accuracyStep = 0;
-            fetch("/text", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    mode: "accuracy",
-                    delay: this.accuracyDelay,
-                    stepSize: this.accuracyStepSize,
-                }),
+            this.post("/text", {
+                mode: "accuracy",
+                delay: this.accuracyDelay,
+                stepSize: this.accuracyStepSize,
             })
                 .then((res) => res.json())
                 .then((res) => {
@@ -304,6 +364,53 @@ document.addEventListener("alpine:init", () => {
                 this.loadTimezones();
                 settingsLoaded.then(() => this.loadModules());
             }
+        },
+
+        // Every change goes through here: it asks for the admin password if needed
+        async post(path, body) {
+            for (;;) {
+                const headers = { "Content-Type": "application/json" };
+                if (adminPassword) headers["X-Admin-Password"] = adminPassword;
+                const res = await fetch(path, {
+                    method: "POST",
+                    headers,
+                    body: JSON.stringify(body),
+                });
+                if (res.status !== 401) return res;
+                const wrong = adminPassword !== "";
+                adminPassword = "";
+                const entered = await this.askAdminPassword(wrong);
+                if (entered === null) return res; // cancelled
+                adminPassword = entered;
+            }
+        },
+
+        // The password, or null if cancelled
+        askAdminPassword(wrong) {
+            this.unlock.done?.(null);
+            return new Promise((resolve) => {
+                this.unlock = {
+                    show: true,
+                    password: "",
+                    wrong,
+                    done: resolve,
+                };
+            });
+        },
+        closeUnlock(password) {
+            // The display accepts no other characters, and the browser can't send them
+            if (password !== null && !/^[!-~]+$/.test(password)) {
+                this.unlock.wrong = true;
+                return;
+            }
+            const { done } = this.unlock;
+            this.unlock = {
+                show: false,
+                password: "",
+                wrong: false,
+                done: null,
+            };
+            done?.(password);
         },
 
         loadVersion() {
@@ -362,12 +469,8 @@ document.addEventListener("alpine:init", () => {
             this.switching = true;
             const enabled = !module.enabled;
             const name = `Module ${module.index + 1}`;
-            return fetch("/calibration", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    modules: [{ index: module.index, enabled }],
-                }),
+            return this.post("/calibration", {
+                modules: [{ index: module.index, enabled }],
             })
                 .then((res) => res.json())
                 .then((data) => {
@@ -475,22 +578,23 @@ document.addEventListener("alpine:init", () => {
                         center: this.centerText,
                     };
                 }
-                fetch("/text", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(body),
-                })
+                this.post("/text", body)
                     .then((res) => res.json())
                     .then((res) => this.showDialog(res.message, res.type))
                     .catch((err) => this.showDialog(err.message, "error"));
             } else {
                 // Date / Time / Random — /settings is the only update needed
-                fetch("/settings", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ mode: this.settings.mode }),
-                });
-                this.showDialog("Mode updated successfully.", "success");
+                this.post("/settings", { mode: this.settings.mode })
+                    .then((res) => res.json())
+                    .then((res) =>
+                        this.showDialog(
+                            res.type === "success"
+                                ? "Mode updated successfully."
+                                : res.message,
+                            res.type,
+                        ),
+                    )
+                    .catch((err) => this.showDialog(err.message, "error"));
             }
         },
 
@@ -515,16 +619,15 @@ document.addEventListener("alpine:init", () => {
                 if (!changes[key]) delete changes[key];
             });
 
-            fetch("/settings", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(changes),
-            })
+            this.post("/settings", changes)
                 .then((res) => res.json())
                 .then((data) => {
                     this.errors = data.errors || {};
                     if (data.type === "success") {
-                        ["password", "mqtt_pass", "otaPass"].forEach((key) => {
+                        if (changes.adminPass !== undefined) {
+                            adminPassword = changes.adminPass;
+                        }
+                        PASSWORDS.forEach((key) => {
                             if (!changes[key]) return;
                             this.removePassword(key);
                             this.savedPasswords.push(key);
@@ -547,7 +650,7 @@ document.addEventListener("alpine:init", () => {
             if (
                 confirm("Are you sure you want to reset settings to defaults?")
             ) {
-                fetch("/settings/reset", { method: "POST" })
+                this.post("/settings/reset")
                     .then((res) => res.json())
                     .then((data) => {
                         this.showDialog(
@@ -555,6 +658,7 @@ document.addEventListener("alpine:init", () => {
                             data.type,
                             data.persistent,
                         );
+                        if (data.type !== "error") adminPassword = "";
                         this.loadSettings();
                     })
                     .catch(() => {

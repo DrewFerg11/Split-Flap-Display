@@ -49,7 +49,7 @@ jobs:
           status=0
           for case in "release-smoke-8 esp32-8-single" "release-smoke-16 esp32-16-dual" \
                       "mqtt-native-8 esp32-8-single" "clock-dst-native-8 esp32-8-single" \
-                      "date-rollover-native-8 esp32-8-single"; do
+                      "date-rollover-native-8 esp32-8-single" "admin-password-8 esp32-8-single"; do
             set -- $case
             if docker run --rm --network none --user "$(id -u):$(id -g)" \
                  --mount "type=bind,source=$PWD/out,target=/out" "$FLAPSIM_IMAGE" \

@@ -311,6 +311,38 @@
                 x-text="errors.message"
             ></div>
 
+            <div class="flex items-baseline justify-between w-full mt-4">
+                <label for="adminPass" class="text-lg">Admin Password</label>
+                <button
+                    type="button"
+                    class="text-sm underline text-gray-400 hover:text-white cursor-pointer"
+                    x-show="savedPasswords.includes('adminPass')"
+                    x-cloak
+                    aria-label="Remove the Admin Password"
+                    @click="removePassword('adminPass')"
+                >
+                    Remove
+                </button>
+            </div>
+            <input
+                class="w-full p-3 mt-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
+                type="password"
+                id="adminPass"
+                x-model="settings.adminPass"
+                autocomplete="new-password"
+                :placeholder="passwordHint('adminPass', 'optional')"
+            />
+            <div
+                class="w-full p-3 mt-2 text-sm text-white bg-red-700 rounded-md"
+                x-cloak
+                x-show="errors.key === 'adminPass'"
+                x-text="errors.message"
+            ></div>
+            <p class="w-full mt-2 text-sm text-gray-400">
+                Needed for every change once it's set. MQTT doesn't use it. If
+                you forget it, only a full install over USB removes it.
+            </p>
+
             <h2
                 class="text-xl font-semibold text-left w-full border-b border-gray-600 pb-2 mt-10 mb-2 flex justify-between"
             >
@@ -984,5 +1016,6 @@
                 </button>
             </div>
         </div>
+        <div x-html="unlockDialog"></div>
     </body>
 </html>

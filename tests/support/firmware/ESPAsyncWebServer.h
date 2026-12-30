@@ -3,11 +3,21 @@
 #include <ArduinoJson.h>
 #include <map>
 #include <memory>
-constexpr int HTTP_GET = 1, HTTP_POST = 2;
+constexpr int HTTP_GET = 1, HTTP_POST = 2, HTTP_HEAD = 32;
+struct AsyncWebHeader
+{
+    String text;
+    const String &value() const { return text; }
+};
 class AsyncWebServerRequest {
   public:
     int verb = HTTP_POST, status = 0;
     String path, body;
+    std::map<std::string, AsyncWebHeader> headers;
+    const AsyncWebHeader *getHeader(const char *name) const {
+        auto found = headers.find(name);
+        return found == headers.end() ? nullptr : &found->second;
+    }
     int method() const { return verb; }
     const char *methodToString() const { return verb == HTTP_POST ? "POST" : "GET"; }
     String url() const { return path; }
@@ -17,6 +27,7 @@ class AsyncWebServerRequest {
     }
     void redirect(const char *) { status = 302; }
 };
+using ArMiddlewareNext = std::function<void()>;
 struct AsyncCallbackJsonWebHandler
 {
     String path;
@@ -35,25 +46,29 @@ class AsyncWebServer {
     }
     void onNotFound(std::function<void(AsyncWebServerRequest *)>) {}
     void addHandler(AsyncCallbackJsonWebHandler *handler) { jsonHandlers.emplace_back(handler); }
+    std::function<void(AsyncWebServerRequest *, ArMiddlewareNext)> middleware;
+    void addMiddleware(std::function<void(AsyncWebServerRequest *, ArMiddlewareNext)> fn) { middleware = fn; }
     template <typename... Args> void serveStatic(Args...) {}
     void begin() {}
-    AsyncWebServerRequest request(const char *path, const char *payload, int method = HTTP_POST) {
+    AsyncWebServerRequest
+    request(const char *path, const char *payload, int method = HTTP_POST, const char *adminPassword = nullptr) {
         AsyncWebServerRequest req;
         req.path = path;
         req.verb = method;
-        if (routes.count({path, method})) {
-            routes.at({path, method})(&req);
-            return req;
-        }
+        if (adminPassword) req.headers["X-Admin-Password"] = {adminPassword};
+        auto handle = [&] { this->handle(req, path, payload, method); };
+        middleware ? middleware(&req, handle) : handle();
+        return req;
+    }
+    void handle(AsyncWebServerRequest &req, const char *path, const char *payload, int method) {
+        if (routes.count({path, method})) return routes.at({path, method})(&req);
         JsonDocument doc;
         deserializeJson(doc, payload);
         JsonVariant json = doc.as<JsonVariant>();
         for (auto &h : jsonHandlers)
             if (h->path == String(path)) {
-                h->callback(&req, json);
-                return req;
+                return h->callback(&req, json);
             }
         req.status = 404;
-        return req;
     }
 };

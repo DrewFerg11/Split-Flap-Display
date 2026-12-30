@@ -262,6 +262,19 @@ bool JsonSettings::validateCrossFields(const JsonDocument &doc) {
         return true;
     };
 
+    // Sent back in a web request header, so anything a header can't carry would lock everyone out
+    if (doc.as<JsonObjectConst>().containsKey("adminPass")) {
+        const char *adminPass = doc["adminPass"].as<const char *>();
+        size_t length = adminPass ? strlen(adminPass) : 0;
+        bool valid = adminPass && length <= 64;
+        for (size_t i = 0; valid && i < length; i++) valid = adminPass[i] > ' ' && adminPass[i] <= '~';
+        if (! valid) {
+            lastValidationError = "Use up to 64 letters, digits and symbols, without spaces or accents";
+            lastValidationKey = "adminPass";
+            return false;
+        }
+    }
+
     bool hasWireAddrs = doc["wireAddresses"].is<String>();
     bool hasWireOffsets = doc["wireOffsets"].is<String>();
     bool hasWire1Addrs = doc["wire1Addresses"].is<String>();
