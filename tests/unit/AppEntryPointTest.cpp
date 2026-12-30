@@ -12,7 +12,6 @@ extern SplitFlapDisplay display;
 
 TEST(AppEntryPointTest, IdleLoopStillServicesMqttAndWebMaintenance) {
     fakeMillis = 0;
-    yieldCalls = 0;
     splitflapMqtt.loopCalls = 0;
     webServer.otaCalls = 0;
     webServer.rebootChecks = 0;
@@ -26,5 +25,5 @@ TEST(AppEntryPointTest, IdleLoopStillServicesMqttAndWebMaintenance) {
     EXPECT_EQ(webServer.otaCalls, 1);
     EXPECT_EQ(webServer.rebootChecks, 1);
     EXPECT_EQ(display.writeCalls, 0);
-    EXPECT_EQ(yieldCalls, 1);
+    EXPECT_GE(fakeMillis, 1); // a real pause: yield() alone starves the web server
 }
