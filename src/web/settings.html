@@ -1016,55 +1016,6 @@
                 </button>
             </div>
         </div>
-        <!-- Admin password, asked for when the display wants it -->
-        <div
-            x-show="unlock.show"
-            x-cloak
-            @keydown.escape.window="unlock.show && closeUnlock(null)"
-            class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur bg-black/50"
-        >
-            <form
-                class="bg-neutral-800 text-white rounded-lg shadow-lg p-6 max-w-md w-full"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="unlockTitle"
-                @submit.prevent="closeUnlock(unlock.password)"
-            >
-                <label
-                    id="unlockTitle"
-                    for="unlockPassword"
-                    class="block text-xl font-bold"
-                    >Admin password</label
-                >
-                <p
-                    class="mt-2 text-sm"
-                    x-text="unlock.wrong ? 'That password isn\'t right. Try again.' : 'This display needs its admin password for changes.'"
-                    :class="{'text-red-400': unlock.wrong}"
-                ></p>
-                <input
-                    class="w-full p-3 mt-4 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
-                    type="password"
-                    id="unlockPassword"
-                    autocomplete="current-password"
-                    x-model="unlock.password"
-                    x-effect="unlock.show && setTimeout(() => $el.focus(), 50)"
-                />
-                <div class="flex gap-2 mt-4">
-                    <button
-                        type="button"
-                        class="grow p-3 text-lg font-semibold rounded-md bg-neutral-600 hover:bg-neutral-500"
-                        @click="closeUnlock(null)"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="submit"
-                        class="grow p-3 text-lg font-semibold rounded-md bg-green-600 hover:bg-green-500"
-                    >
-                        OK
-                    </button>
-                </div>
-            </form>
-        </div>
+        <div x-html="unlockDialog"></div>
     </body>
 </html>

@@ -281,6 +281,21 @@ test("a change asks for the admin password once", async () => {
     assert.equal(p.dialog.type, "success");
     assert.deepEqual(sent.at(-1), ["/settings", "s3cret"]);
 });
+test("both pages show the one password dialog", async () => {
+    const { model: p } = await page();
+    assert.match(p.unlockDialog, /id="unlockPassword"/);
+    assert.match(p.unlockText, /needs its admin password/);
+    p.unlock.wrong = true;
+    assert.match(p.unlockText, /isn't right/);
+    for (const name of ["index.html", "settings.html"]) {
+        const html = await readFile(
+            new URL(`../../src/web/${name}`, import.meta.url),
+            "utf8",
+        );
+        assert.equal(html.match(/x-html="unlockDialog"/g)?.length, 1, name);
+        assert.doesNotMatch(html, /unlockPassword/, name);
+    }
+});
 test("cancelling the admin password changes nothing and says why", async () => {
     const { sent, fetchImpl } = lockedDisplay("s3cret");
     const { model: p } = await page(fetchImpl);
