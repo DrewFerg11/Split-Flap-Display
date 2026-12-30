@@ -36,7 +36,7 @@
             >
                 <option value="2">Date</option>
                 <option value="3">Time</option>
-                <option value="10" x-show="isDualI2C" x-cloak>
+                <option value="10" x-show="hasSecondRow" x-cloak>
                     Date + Time
                 </option>
                 <!--        <option value="4">Count</option>-->
@@ -89,7 +89,7 @@
                         <!-- Combined/Separate toggle — dual mode only -->
                         <div
                             class="flex items-center gap-4"
-                            x-show="isDualI2C"
+                            x-show="hasSecondRow"
                             x-cloak
                         >
                             <label
@@ -116,7 +116,7 @@
                     <!-- Single word mode -->
                     <div class="w-full" x-show="singleMode" x-cloak>
                         <!-- Combined (or single-bus): one input -->
-                        <div x-show="!isDualI2C || !separateRows">
+                        <div x-show="!hasSecondRow || !separateRows">
                             <label
                                 for="singleWord"
                                 class="block text-left text-lg"
@@ -142,7 +142,7 @@
                             </div>
                         </div>
                         <!-- Separate rows: two inputs -->
-                        <div x-show="isDualI2C && separateRows">
+                        <div x-show="hasSecondRow && separateRows">
                             <label class="block text-left text-lg"
                                 >Row 1:</label
                             >

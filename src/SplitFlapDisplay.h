@@ -84,6 +84,9 @@ class SplitFlapDisplay {
     static void startMotors(SplitFlapModule *mods, int count);
     void requestHomingAll();
     void configI2cModules();
+#ifdef ENABLE_DUAL_I2C
+    bool anyWire1ModuleAnswers();
+#endif
     void scanI2cModules();
 
 #ifdef ENABLE_DUAL_I2C

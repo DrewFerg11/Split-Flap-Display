@@ -23,6 +23,9 @@ class JsonSettings {
     void putFloat(const char *key, float value);
     void putIntVector(const char *key, std::vector<int> value);
 
+    bool isSaved(const char *key);                         // false while the default is used
+    void setDefault(const char *key, const String &value); // text and number lists only
+
     JsonDocument toJson();
     bool fromJson(JsonDocument settings);
     bool reset();

@@ -173,8 +173,8 @@ void SplitFlapWebServer::checkWiFi() {
     }
 }
 
-// The Wi-Fi library gives up after one retry, so a single missed scan or refused login could
-// otherwise leave the display offline until it's restarted.
+// The Wi-Fi library gives up after a refused login, unless that was the first failure since
+// starting. Without this the display would then stay offline until it's restarted.
 void SplitFlapWebServer::retryWifi(unsigned long interval) {
     // The library reports idle only after joining, while waiting for an address (never while
     // scanning or logging in): don't cut that short

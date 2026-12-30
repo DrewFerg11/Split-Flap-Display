@@ -109,6 +109,20 @@ void JsonSettings::putIntVector(const char *key, std::vector<int> value) {
     putString(key, stream.str().c_str());
 }
 
+bool JsonSettings::isSaved(const char *key) {
+    Guard guard(lock);
+    openLocked(true);
+    bool saved = preferences.isKey(key);
+    preferences.end();
+    return saved;
+}
+
+void JsonSettings::setDefault(const char *key, const String &value) {
+    Guard guard(lock);
+    JsonSetting *setting = lookup(key);
+    if (setting) setting->strDefault = value;
+}
+
 JsonDocument JsonSettings::toJson() {
     Guard guard(lock);
     return toJsonLocked();
@@ -180,13 +194,13 @@ bool JsonSettings::fromJsonLocked(JsonDocument settings) {
     return true;
 }
 
+// Unset keys use their defaults. Writing those here would make them look like someone's choice.
 bool JsonSettings::reset() {
     Guard guard(lock);
     openLocked(false);
-    preferences.clear();
+    bool cleared = preferences.clear();
     preferences.end();
-
-    return fromJsonLocked(toJsonLocked());
+    return cleared;
 }
 
 // The setting for `key`, or nullptr (logged) when this build has no such key.

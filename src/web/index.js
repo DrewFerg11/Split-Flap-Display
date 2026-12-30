@@ -50,6 +50,9 @@ document.addEventListener("alpine:init", () => {
         get isDualI2C() {
             return this.settings.wire1Addresses !== undefined;
         },
+        get hasSecondRow() {
+            return this.wire1Count > 0;
+        },
 
         // Bus 1 (Wire)
         get wireAddressArray() {
@@ -99,8 +102,10 @@ document.addEventListener("alpine:init", () => {
         // Bus 2 (Wire1)
         get wire1AddressArray() {
             return (
-                this.settings.wire1Addresses?.split(",").map((s) => s.trim()) ||
-                []
+                this.settings.wire1Addresses
+                    ?.split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean) || []
             );
         },
         setWire1Address(index, value) {
@@ -110,8 +115,10 @@ document.addEventListener("alpine:init", () => {
         },
         get wire1OffsetArray() {
             return (
-                this.settings.wire1Offsets?.split(",").map((s) => s.trim()) ||
-                []
+                this.settings.wire1Offsets
+                    ?.split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean) || []
             );
         },
         setWire1Offset(index, value) {
@@ -133,7 +140,7 @@ document.addEventListener("alpine:init", () => {
             );
         },
         removeWire1Module() {
-            if (this.wire1Count > 1) {
+            if (this.wire1Count > 0) {
                 this.settings.wire1Addresses = this.wire1AddressArray
                     .slice(0, -1)
                     .join(",");
@@ -253,14 +260,14 @@ document.addEventListener("alpine:init", () => {
         },
 
         get maxCharsHint() {
-            if (this.isDualI2C && this.separateRows) {
+            if (this.hasSecondRow && this.separateRows) {
                 return `max ${this.wireCount} / ${this.wire1Count} chars (Row 1 / Row 2)`;
             }
             return `max ${this.wireCount + (this.isDualI2C ? this.wire1Count : 0)} chars`;
         },
 
         isWordOverLimit(word, index) {
-            if (this.isDualI2C && this.separateRows) {
+            if (this.hasSecondRow && this.separateRows) {
                 const limit =
                     index % 2 === 0 ? this.wireCount : this.wire1Count;
                 return word.length > limit;
@@ -293,7 +300,7 @@ document.addEventListener("alpine:init", () => {
                 .then((res) => res.json())
                 .then((data) => {
                     Object.assign(this.settings, data);
-                    this.separateRows = this.isDualI2C;
+                    this.separateRows = this.hasSecondRow;
                 })
                 .catch(() =>
                     this.showDialog("Failed to load settings", "error", true),
@@ -320,7 +327,7 @@ document.addEventListener("alpine:init", () => {
         },
 
         updateDisplay() {
-            const dualSeparate = this.isDualI2C && this.separateRows;
+            const dualSeparate = this.hasSecondRow && this.separateRows;
 
             if (this.settings.mode === 6) {
                 if (!this.singleMode && this.delay < 1) {

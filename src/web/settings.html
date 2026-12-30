@@ -530,7 +530,7 @@
                                 type="button"
                                 class="w-8 h-8 rounded bg-neutral-600 hover:bg-neutral-500 text-white font-bold disabled:opacity-40"
                                 @click="removeWire1Module()"
-                                :disabled="wire1Count <= 1"
+                                :disabled="wire1Count === 0"
                             >
                                 −
                             </button>
