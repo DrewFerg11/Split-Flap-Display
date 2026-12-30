@@ -101,12 +101,8 @@ document.addEventListener("alpine:init", () => {
 
         // Bus 2 (Wire1)
         get wire1AddressArray() {
-            return (
-                this.settings.wire1Addresses
-                    ?.split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean) || []
-            );
+            if (!this.settings.wire1Addresses) return []; // no second row
+            return this.settings.wire1Addresses.split(",").map((s) => s.trim());
         },
         setWire1Address(index, value) {
             const arr = this.wire1AddressArray;
@@ -114,12 +110,11 @@ document.addEventListener("alpine:init", () => {
             this.settings.wire1Addresses = arr.join(",");
         },
         get wire1OffsetArray() {
-            return (
-                this.settings.wire1Offsets
-                    ?.split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean) || []
-            );
+            if (!this.hasSecondRow) return [];
+            // Keep empty ones: a box is empty while someone types the minus sign
+            return (this.settings.wire1Offsets ?? "")
+                .split(",")
+                .map((s) => s.trim());
         },
         setWire1Offset(index, value) {
             const arr = this.wire1OffsetArray;
@@ -131,13 +126,14 @@ document.addEventListener("alpine:init", () => {
         },
         addWire1Module() {
             const addr = (32 + this.wire1Count).toString();
+            // Offsets first: without a second row there are none
+            this.settings.wire1Offsets = [...this.wire1OffsetArray, "0"].join(
+                ",",
+            );
             this.settings.wire1Addresses = [
                 ...this.wire1AddressArray,
                 addr,
             ].join(",");
-            this.settings.wire1Offsets = [...this.wire1OffsetArray, "0"].join(
-                ",",
-            );
         },
         removeWire1Module() {
             if (this.wire1Count > 0) {

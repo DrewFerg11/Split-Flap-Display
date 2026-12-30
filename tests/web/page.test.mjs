@@ -147,6 +147,21 @@ test("the second row can be removed and added again", async () => {
     assert.equal(p.settings.wire1Offsets, "0");
     assert.equal(p.hasSecondRow, true);
 });
+test("a negative offset can be typed for a module in the second row", async () => {
+    const { model: p } = await page();
+    for (const [addresses, offsets, typed] of [
+        ["32,33,34", "0,0,0", "0,-5,0"],
+        ["32", "0", "-5"],
+    ]) {
+        p.settings.wire1Addresses = addresses;
+        p.settings.wire1Offsets = offsets;
+        const index = p.wire1Count > 1 ? 1 : 0;
+        p.setWire1Offset(index, ""); // what the browser gives for just "-"
+        assert.equal(p.wire1OffsetArray.length, p.wire1Count);
+        p.setWire1Offset(index, "-5");
+        assert.equal(p.settings.wire1Offsets, typed);
+    }
+});
 test("invalid input is rejected before fetch", async () => {
     const { model: p, requests } = await page();
     p.singleWord = "   ";
