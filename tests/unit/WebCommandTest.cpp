@@ -66,6 +66,30 @@ TEST_F(WebCommandTest, SettingsOnlyTriggerRequiredLifecycleChanges) {
     web->checkRebootRequired();
     EXPECT_EQ(ESP.restarts, 1);
 }
+TEST_F(WebCommandTest, SavedPasswordsAreNamedButNeverSent) {
+    settings.putString("password", "wifi-secret");
+    settings.putString("mqtt_pass", "mqtt-secret");
+    auto response = request("/settings", "", HTTP_GET);
+    ASSERT_EQ(response.status, 200);
+    EXPECT_EQ(std::string(response.body.c_str()).find("secret"), std::string::npos);
+    JsonDocument page;
+    deserializeJson(page, response.body);
+    EXPECT_EQ(page["savedPasswords"].as<String>(), R"(["password","mqtt_pass"])");
+    EXPECT_TRUE(page["otaPass"].isNull());
+    EXPECT_STREQ(page["name"].as<String>().c_str(), "Default");
+
+    // Saving what the page got keeps them, and restarts or reconnects nothing
+    EXPECT_EQ(request("/settings", page.as<String>().c_str()).status, 200);
+    EXPECT_STREQ(settings.getString("password").c_str(), "wifi-secret");
+    EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "mqtt-secret");
+    EXPECT_FALSE(web->getAttemptReconnect());
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 0);
+
+    // An empty one removes it
+    EXPECT_EQ(request("/settings", R"({"mqtt_pass":""})").status, 200);
+    EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "");
+}
 TEST_F(WebCommandTest, HardwareSettingsRestartTheDisplayOnlyWhenTheyChange) {
     auto restarts = [&](const char *json) {
         ESP.restarts = 0;

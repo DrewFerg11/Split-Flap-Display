@@ -201,6 +201,37 @@ test("a module is switched on the display, counting both rows", async () => {
     p.addWire1Module();
     assert.equal(p.moduleAt(2, 1), undefined);
 });
+test("saved passwords stay unless they are changed or removed", async () => {
+    const { model: p, requests } = await page(async () => ({
+        json: async () => ({
+            type: "success",
+            name: "Hall",
+            savedPasswords: ["password", "mqtt_pass"],
+        }),
+    }));
+    const saved = async () => {
+        p.save();
+        await settle();
+        return payload(requests.at(-1));
+    };
+    await p.loadSettings();
+    assert.equal(p.settings.savedPasswords, undefined);
+    assert.match(p.passwordHint("password", "none"), /Saved/);
+    assert.equal(p.passwordHint("otaPass", "none"), "none");
+    assert.equal("password" in (await saved()), false);
+
+    p.settings.password = ""; // typed something and deleted it again
+    assert.equal("password" in (await saved()), false);
+    p.settings.password = "new";
+    p.settings.otaPass = "first";
+    assert.equal((await saved()).password, "new");
+    assert.equal(p.settings.password, "");
+    assert.match(p.passwordHint("otaPass", "none"), /Saved/);
+    assert.equal("otaPass" in (await saved()), false);
+
+    p.removePassword("mqtt_pass");
+    assert.equal((await saved()).mqtt_pass, "");
+});
 test("the offset help gives the size of a flap for the character set", async () => {
     const { model: p } = await page();
     p.settings.stepsPerRot = 2048;
