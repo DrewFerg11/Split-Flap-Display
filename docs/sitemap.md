@@ -49,3 +49,4 @@ Every page in this documentation at a glance.
 - [Install (Web Flasher)](firmware/install-web-flasher.md)
 - [Troubleshooting](firmware/install-troubleshooting.md)
 - [Install (Manual)](firmware/install-manual.md)
+- [Calibration](firmware/calibration.md)

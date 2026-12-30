@@ -66,6 +66,30 @@ TEST_F(WebCommandTest, SettingsOnlyTriggerRequiredLifecycleChanges) {
     web->checkRebootRequired();
     EXPECT_EQ(ESP.restarts, 1);
 }
+TEST_F(WebCommandTest, HardwareSettingsRestartTheDisplayOnlyWhenTheyChange) {
+    auto restarts = [&](const char *json) {
+        ESP.restarts = 0;
+        EXPECT_EQ(request("/settings", json).status, 200) << json;
+        web->checkRebootRequired();
+        return ESP.restarts;
+    };
+    // The page sends every setting back, and those that were typed in as text
+    EXPECT_EQ(restarts(settings.toJson().as<String>().c_str()), 0);
+    EXPECT_EQ(restarts(R"({"notASetting":"1"})"), 0);
+    for (const char *json :
+         {R"({"displayOffset":"-20"})",
+          R"({"magnetPosition":"700"})",
+          R"({"stepsPerRot":"2050"})",
+          R"({"maxVel":"12.5"})",
+          R"({"charset":48})",
+          R"({"sdaPin":"5"})",
+          R"({"wireOffsets":"0,-5,0,0"})"}) {
+        EXPECT_EQ(restarts(json), 1) << json;
+        EXPECT_EQ(restarts(json), 0) << json << " again";
+    }
+    EXPECT_EQ(settings.getInt("displayOffset"), -20);
+    EXPECT_EQ(restarts(settings.toJson().as<String>().c_str()), 0);
+}
 TEST_F(WebCommandTest, IncorrectHttpMethodIsRejected) {
     EXPECT_EQ(request("/text", R"({"mode":"single","words":["A"]})", HTTP_GET).status, 405);
 }
