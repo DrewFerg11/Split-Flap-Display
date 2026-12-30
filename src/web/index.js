@@ -25,6 +25,9 @@ document.addEventListener("alpine:init", () => {
         },
         errors: {},
         timezones: {},
+        modules: [], // from the display: { index, enabled }, first row first
+        firstRowCount: 0, // how many of those are in the first row
+        switching: false,
 
         // Control page specific
         singleMode: true,
@@ -134,6 +137,7 @@ document.addEventListener("alpine:init", () => {
                         <li>It shows the letter <strong>before</strong> the right one: subtract ${flap}.</li>
                     </ul>
                     <p class="mt-3">Saving a change restarts the display.</p>
+                    <p class="mt-3"><strong>On / Off:</strong> switch a broken module off so its motor never turns. This works right away, without saving.</p>
                     <p class="mt-3">For the best result, use the calibration tool with a webcam. It sets every letter for you.</p>
                     <a href="https://drewferg11.github.io/Split-Flap-Display/firmware/calibration/" target="_blank" rel="noopener"
                         class="block w-full mt-4 p-3 text-center font-semibold rounded-md bg-green-600 hover:bg-green-500 text-white">Open the calibration guide</a>`,
@@ -293,10 +297,11 @@ document.addEventListener("alpine:init", () => {
         },
 
         init() {
-            this.loadSettings();
+            const settingsLoaded = this.loadSettings();
             this.loadVersion();
             if (type === "Settings") {
                 this.loadTimezones();
+                settingsLoaded.then(() => this.loadModules());
             }
         },
 
@@ -310,7 +315,7 @@ document.addEventListener("alpine:init", () => {
         },
 
         loadSettings() {
-            fetch("/settings")
+            return fetch("/settings")
                 .then((res) => res.json())
                 .then((data) => {
                     Object.assign(this.settings, data);
@@ -322,6 +327,58 @@ document.addEventListener("alpine:init", () => {
                 .finally(() => {
                     this.loading.settings = false;
                 });
+        },
+
+        loadModules() {
+            this.firstRowCount = this.wireCount;
+            return fetch("/calibration")
+                .then((res) => res.json())
+                .then((data) => {
+                    this.modules = data.modules.map(({ index, enabled }) => ({
+                        index,
+                        enabled,
+                    }));
+                })
+                .catch(() => {}); // the page works without the switches
+        },
+
+        // The module behind an offset box. None while the boxes don't match the
+        // modules the display is running with, such as after adding one.
+        moduleAt(row, i) {
+            if (
+                this.wireCount !== this.firstRowCount ||
+                this.wireCount + this.wire1Count !== this.modules.length
+            ) {
+                return undefined;
+            }
+            return this.modules[row === 1 ? i : this.firstRowCount + i];
+        },
+
+        toggleModule(module) {
+            if (this.switching) return;
+            this.switching = true;
+            const enabled = !module.enabled;
+            const name = `Module ${module.index + 1}`;
+            return fetch("/calibration", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    modules: [{ index: module.index, enabled }],
+                }),
+            })
+                .then((res) => res.json())
+                .then((data) => {
+                    if (data.type !== "success") throw new Error(data.message);
+                    module.enabled = enabled;
+                    this.showDialog(`${name} is ${enabled ? "on" : "off"}.`);
+                })
+                .catch(() =>
+                    this.showDialog(
+                        `Could not switch ${name}. Try again.`,
+                        "error",
+                    ),
+                )
+                .finally(() => (this.switching = false));
         },
 
         loadTimezones() {
