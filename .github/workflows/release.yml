@@ -181,10 +181,11 @@ jobs:
             0x10000 .pio/build/${{ matrix.env }}/firmware.bin \
             0x310000 .pio/build/${{ matrix.env }}/littlefs.bin
 
-      - name: Copy app-only image
+      - name: Copy the images for an in-place update
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
           cp .pio/build/${{ matrix.env }}/firmware.bin "splitflap-${{ matrix.env }}-${VERSION}-app.bin"
+          cp .pio/build/${{ matrix.env }}/littlefs.bin "splitflap-${{ matrix.env }}-${VERSION}-web.bin"
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4
