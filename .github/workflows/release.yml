@@ -216,11 +216,21 @@ jobs:
         run: |
           echo "SIM_STARTED=$(date +%s)" >> "$GITHUB_ENV"
           lscpu > runner-specs.txt
+      - name: Checkout the emulator version
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+            build/scripts
+          path: pin
+          persist-credentials: false
+      - name: Read the emulator version
+        run: python3 pin/build/scripts/emulator_pin.py >> "$GITHUB_ENV"
       - name: Checkout reviewed gate helper
         uses: actions/checkout@v4
         with:
           repository: DrewFerg11/Split-Flap-Display-Emulator
-          ref: be1705c89858e8ee3974aa5bda33d3c393545b99  # emulator v0.2.0
+          ref: ${{ env.EMULATOR_COMMIT }}
           path: emulator
           persist-credentials: false
       - name: Download this run's ESP32 factory artifact
@@ -230,9 +240,6 @@ jobs:
           path: factory
       - name: Test the exact release factory image
         env:
-          # Emulator v0.2.0, pinned by digest (the gate helper accepts only a digest). Update it
-          # together with the helper ref above, from the release's recorded publication result.
-          FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-display-emulator@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
           RELEASE_VERSION: ${{ github.ref_name }}
           LAYOUT: ${{ matrix.layout }}
           PROBE: ${{ inputs.sim_probe || 'none' }}
@@ -294,10 +301,20 @@ jobs:
       github.event_name == 'workflow_dispatch' && format('{0}', inputs.dry_run) != 'false' && (inputs.sim_probe || 'none') != 'none'
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout the emulator version
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+            build/scripts
+          path: pin
+          persist-credentials: false
+      - name: Read the emulator version
+        run: python3 pin/build/scripts/emulator_pin.py >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           repository: DrewFerg11/Split-Flap-Display-Emulator
-          ref: be1705c89858e8ee3974aa5bda33d3c393545b99  # emulator v0.2.0
+          ref: ${{ env.EMULATOR_COMMIT }}
           path: emulator
           persist-credentials: false
       - uses: actions/download-artifact@v4

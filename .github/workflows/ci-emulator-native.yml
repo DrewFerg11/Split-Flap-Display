@@ -19,12 +19,6 @@ concurrency:
   group: native-emulator-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Split-Flap-Display-Emulator v0.3.2 as published by its Release / Tag run. Docker pulls by
-  # the digest (the tag is only for readers), so the checks change only when this is
-  # bumped on purpose: update the tag and digest together.
-  FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-display-emulator:0.3.2@sha256:43be22ad23a48eb369fd22143ca6026643d7431999b060a206f9810798033362
-
 jobs:
   native:
     name: Emulator (native)
@@ -35,6 +29,8 @@ jobs:
         with:
           path: firmware
           fetch-depth: 0 # tags, for the firmware's own version rule
+      - name: Read the emulator version
+        run: python3 firmware/build/scripts/emulator_pin.py >> "$GITHUB_ENV"
       - name: Pull the emulator image
         run: docker pull "$FLAPSIM_IMAGE"
       - name: Build this pull request's source natively in the image

@@ -237,5 +237,40 @@ class PartitionSizeTest(unittest.TestCase):
                 functions["get_app_partition_size"]()
 
 
+class EmulatorPinTest(unittest.TestCase):
+    PIN = {"version": "0.9.0", "digest": "sha256:" + "a" * 64, "commit": "b" * 40}
+
+    def newer(self, tag, body=None, digest="sha256:" + "c" * 64):
+        module = load("emulator_pin")
+        replies = {"releases/latest": {"tag_name": tag, "body": digest if body is None else body}}
+        replies["commits/" + tag] = {"sha": "d" * 40}
+        with patch.object(module, "github", replies.__getitem__), patch.object(
+            module, "published_digest", lambda version: digest
+        ):
+            return module.newer(self.PIN)
+
+    def test_the_saved_pin_is_valid_and_pulls_by_digest(self):
+        module = load("emulator_pin")
+        pin = module.check(json.loads(module.PIN.read_text(encoding="utf-8")))
+        self.assertIn("-emulator@" + pin["digest"] + "\n", module.environment(pin))
+
+    def test_moves_only_to_a_newer_version(self):
+        self.assertEqual(
+            self.newer("v0.10.0"), {"version": "0.10.0", "digest": "sha256:" + "c" * 64, "commit": "d" * 40}
+        )
+        self.assertIsNone(self.newer("v0.9.0"))
+        self.assertIsNone(self.newer("v0.8.9"))
+
+    def test_refuses_an_image_the_release_did_not_publish(self):
+        with self.assertRaisesRegex(SystemExit, "release notes"):
+            self.newer("v0.10.0", body="sha256:" + "e" * 64)
+
+    def test_refuses_values_that_could_add_other_environment_lines(self):
+        module = load("emulator_pin")
+        for key in self.PIN:
+            with self.subTest(key), self.assertRaises(SystemExit):
+                module.check({**self.PIN, key: self.PIN[key] + "\nPATH=/tmp"})
+
+
 if __name__ == "__main__":
     unittest.main()

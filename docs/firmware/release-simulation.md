@@ -6,15 +6,16 @@ all three chip builds, and release/Pages publication steps. It adds two parallel
 strict ESP32 simulations between builds and publication. No firmware runtime
 code changes.
 
-The helper is pinned to emulator release v0.2.0, commit `be1705c89858e8ee3974aa5bda33d3c393545b99`.
-[Full contract and reproduction](https://github.com/DrewFerg11/Split-Flap-Display-Emulator/blob/be1705c89858e8ee3974aa5bda33d3c393545b99/docs/release-gate.md)
+The emulator version is in `.github/emulator.json`, which the pull request check and the
+nightly run also use. A daily workflow, **Emulator / Update version**, opens a pull request
+when a newer release is out. The helper comes from the emulator's source at the `commit` there.
+[Full contract and reproduction](https://github.com/DrewFerg11/Split-Flap-Display-Emulator/blob/main/docs/release-gate.md)
 describes input validation, artifact layout, bounded execution, strict version
 matching, diagnostic retention and dry-run assertions.
 
-The simulator image is emulator v0.2.0, pinned in the workflow by digest:
-`ghcr.io/drewferg11/split-flap-display-emulator@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63`.
-That is the digest the emulator's own publication run recorded. Keeping it in the
-workflow, not in a repository variable, means every change to it is reviewed. The
+The simulator image is pinned by the `digest` there, which is the digest the emulator's
+own publication run recorded. Keeping it in the repository, not in a repository variable,
+means every change to it is reviewed. The
 helper accepts only a digest; a mutable tag or an empty value fails closed.
 
 The gate downloads this workflow run's `bins-esp32_n4` artifact and requires
