@@ -162,6 +162,21 @@ test("a negative offset can be typed for a module in the second row", async () =
         assert.equal(p.settings.wire1Offsets, typed);
     }
 });
+test("the offset help gives the size of a flap for the character set", async () => {
+    const { model: p } = await page();
+    p.settings.stepsPerRot = 2048;
+    for (const [charset, flap] of [
+        [37, 55],
+        [48, 43],
+    ]) {
+        let help;
+        p.$dispatch = (event, detail) => (help = { event, ...detail });
+        p.settings.charset = charset;
+        p.showOffsetHelp();
+        assert.equal(help.event, "open-help");
+        assert.match(help.content, new RegExp(`add ${flap}\\.`));
+    }
+});
 test("invalid input is rejected before fetch", async () => {
     const { model: p, requests } = await page();
     p.singleWord = "   ";

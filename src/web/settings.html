@@ -497,24 +497,30 @@
                 </template>
             </div>
 
-            <label class="block text-left text-lg mt-4">Bus 1 Offsets</label>
-            <p class="w-full mt-2 text-left text-sm text-gray-400">
-                An offset moves all letters of one module together. It is
-                counted in motor steps: one flap is about
-                <span
-                    x-text="Math.round(settings.stepsPerRot / settings.charset)"
-                ></span
-                >. Raise it if the module shows the letter after the right one,
-                lower it if it shows the letter before. For the best result, use
-                the calibration tool with a webcam: it sets every letter.
-                <a
-                    href="https://drewferg11.github.io/Split-Flap-Display/firmware/calibration/"
-                    target="_blank"
-                    rel="noopener"
-                    class="underline hover:text-white"
-                    >How to calibrate</a
+            <div class="flex items-center gap-2 w-full mt-4">
+                <span class="text-lg">Bus 1 Offsets</span>
+                <button
+                    type="button"
+                    class="text-gray-400 hover:text-white cursor-pointer transition-colors"
+                    aria-label="How offsets work"
+                    @click="showOffsetHelp()"
                 >
-            </p>
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke-width="1.5"
+                        stroke="currentColor"
+                        class="size-5"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"
+                        />
+                    </svg>
+                </button>
+            </div>
             <div class="grid grid-cols-4 md:grid-cols-8 gap-2 mt-2 w-full">
                 <template
                     x-for="(val, i) in wireOffsetArray"
@@ -583,9 +589,30 @@
                         </template>
                     </div>
 
-                    <label class="block text-left text-lg mt-4"
-                        >Bus 2 Offsets</label
-                    >
+                    <div class="flex items-center gap-2 w-full mt-4">
+                        <span class="text-lg">Bus 2 Offsets</span>
+                        <button
+                            type="button"
+                            class="text-gray-400 hover:text-white cursor-pointer transition-colors"
+                            aria-label="How offsets work"
+                            @click="showOffsetHelp()"
+                        >
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.5"
+                                stroke="currentColor"
+                                class="size-5"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"
+                                />
+                            </svg>
+                        </button>
+                    </div>
                     <div
                         class="grid grid-cols-4 md:grid-cols-8 gap-2 mt-2 w-full"
                     >
