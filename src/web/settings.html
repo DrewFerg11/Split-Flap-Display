@@ -400,9 +400,9 @@
         content: `
             <ul class=’list-disc list-inside pl-2’>
                 <li><strong>Character Set:</strong> 37 = standard (A-Z 0-9), 48 = extended (includes symbols).</li>
-                <li><strong>Bus 1 / Bus 2:</strong> Use + / − to add or remove modules on each I²C bus. Each bus supports up to 8 modules; the same address range (32–39) can be reused across buses.</li>
+                <li><strong>Bus 1 / Bus 2:</strong> The first and the second row. With one row, leave Bus 2 at 0. Use + / − to add or remove modules on each I²C bus. Each bus supports up to 8 modules; the same address range (32–39) can be reused across buses.</li>
                 <li><strong>Addresses:</strong> I²C address for each module (decimal). Typically 32–39 (0x20–0x27).</li>
-                <li><strong>Offsets:</strong> Fine-tune each module’s zero position if flaps are misaligned.</li>
+                <li><strong>Offsets:</strong> Move all letters of one module together, in motor steps. Still works after using the calibration tool.</li>
             </ul>
 
             <p class=’mt-2’><strong>Advanced Settings:</strong></p>
@@ -410,6 +410,7 @@
                 <li><strong>Magnet Position:</strong> Step where the home sensor triggers. Usually 730 (37-char) or 615 (48-char).</li>
                 <li><strong>SDA / SCL Pin:</strong> GPIO pins for the primary I²C bus (Bus 1).</li>
                 <li><strong>SDA2 / SCL2 Pin:</strong> GPIO pins for the second I²C bus (Bus 2). Only shown on dual-bus builds.</li>
+                <li><strong>Display Offset:</strong> Like an offset, but for every module at once.</li>
                 <li><strong>Steps Per Rotation:</strong> Total motor steps per full drum rotation.</li>
                 <li><strong>Max Velocity:</strong> Motor speed in RPM — too high may cause missed steps.</li>
             </ul>
@@ -497,6 +498,23 @@
             </div>
 
             <label class="block text-left text-lg mt-4">Bus 1 Offsets</label>
+            <p class="w-full mt-2 text-left text-sm text-gray-400">
+                An offset moves all letters of one module together. It is
+                counted in motor steps: one flap is about
+                <span
+                    x-text="Math.round(settings.stepsPerRot / settings.charset)"
+                ></span
+                >. Raise it if the module shows the letter after the right one,
+                lower it if it shows the letter before. For the best result, use
+                the calibration tool with a webcam: it sets every letter.
+                <a
+                    href="https://drewferg11.github.io/Split-Flap-Display/firmware/calibration/"
+                    target="_blank"
+                    rel="noopener"
+                    class="underline hover:text-white"
+                    >How to calibrate</a
+                >
+            </p>
             <div class="grid grid-cols-4 md:grid-cols-8 gap-2 mt-2 w-full">
                 <template
                     x-for="(val, i) in wireOffsetArray"

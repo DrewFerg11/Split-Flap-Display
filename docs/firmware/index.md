@@ -8,6 +8,7 @@ ESP32-based firmware for driving the split-flap modules over I²C. Built on Plat
 - [Install (Web Flasher)](install-web-flasher.md) — flash pre-built firmware straight from your browser, no toolchain required.
 - [Troubleshooting](install-troubleshooting.md) — fixes for common web-flasher problems.
 - [Install (Manual)](install-manual.md) — build from source and flash locally with PlatformIO.
+- [Calibration](calibration.md) — make every module stop on the right letter, with a webcam or by hand.
 
 ## Supported boards
 

@@ -98,6 +98,8 @@
     - **Drift over time** — accuracy decays the longer it runs between re-homings
     - **Certain characters worse than others** — some transitions are consistently flakier
 
+    If a module is wrong in the same way every time, [calibrate it](firmware/calibration.md) first.
+
     **What helps the most (mechanical):**
 
     Print and assembly quality dominate firmware tweaks here. Most accuracy problems are fixable without touching code:
