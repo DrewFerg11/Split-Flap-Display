@@ -24,6 +24,7 @@ document.addEventListener("alpine:init", () => {
             timeFormat: "HH:mm",
         },
         errors: {},
+        savedPasswords: [], // names only: the display doesn't send the passwords
         timezones: {},
         modules: [], // from the display: { index, enabled }, first row first
         firstRowCount: 0, // how many of those are in the first row
@@ -317,7 +318,9 @@ document.addEventListener("alpine:init", () => {
         loadSettings() {
             return fetch("/settings")
                 .then((res) => res.json())
-                .then((data) => {
+                .then(({ savedPasswords = [], ...data }) => {
+                    this.savedPasswords = savedPasswords;
+                    savedPasswords.forEach((key) => delete this.settings[key]);
                     Object.assign(this.settings, data);
                     this.separateRows = this.hasSecondRow;
                 })
@@ -379,6 +382,18 @@ document.addEventListener("alpine:init", () => {
                     ),
                 )
                 .finally(() => (this.switching = false));
+        },
+
+        passwordHint(key, hint) {
+            return this.savedPasswords.includes(key)
+                ? "Saved. Type to change"
+                : hint;
+        },
+
+        // Takes effect with the next save, which then sends an empty password
+        removePassword(key) {
+            this.savedPasswords = this.savedPasswords.filter((k) => k !== key);
+            this.settings[key] = "";
         },
 
         loadTimezones() {
@@ -494,14 +509,27 @@ document.addEventListener("alpine:init", () => {
             this.saving = true;
             this.errors = {};
 
+            // An empty box keeps the saved password
+            const changes = { ...this.settings };
+            this.savedPasswords.forEach((key) => {
+                if (!changes[key]) delete changes[key];
+            });
+
             fetch("/settings", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(this.settings),
+                body: JSON.stringify(changes),
             })
                 .then((res) => res.json())
                 .then((data) => {
                     this.errors = data.errors || {};
+                    if (data.type === "success") {
+                        ["password", "mqtt_pass", "otaPass"].forEach((key) => {
+                            if (!changes[key]) return;
+                            this.removePassword(key);
+                            this.savedPasswords.push(key);
+                        });
+                    }
                     this.showDialog(data.message, data.type, data.persistent);
                     if (data.redirect) {
                         setTimeout(() => {

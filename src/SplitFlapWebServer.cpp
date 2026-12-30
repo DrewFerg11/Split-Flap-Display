@@ -358,7 +358,9 @@ void SplitFlapWebServer::startWebServer() {
     }
 
     server.on("/settings", HTTP_GET, [this](AsyncWebServerRequest *request) {
-        request->send(200, "application/json", settings.toJson().as<String>());
+        JsonDocument response = settings.toJson();
+        hideSecrets(response);
+        request->send(200, "application/json", response.as<String>());
     });
 
     server.on("/version", HTTP_GET, [](AsyncWebServerRequest *request) {

@@ -247,15 +247,30 @@
                     ></div>
                 </div>
                 <div class="grow">
-                    <label for="password" class="block text-left text-lg mt-4">
-                        Wi-Fi Password
-                    </label>
+                    <div
+                        class="flex items-baseline justify-between w-full mt-4"
+                    >
+                        <label for="password" class="text-lg"
+                            >Wi-Fi Password</label
+                        >
+                        <button
+                            type="button"
+                            class="text-sm underline text-gray-400 hover:text-white cursor-pointer"
+                            x-show="savedPasswords.includes('password')"
+                            x-cloak
+                            aria-label="Remove the Wi-Fi Password"
+                            @click="removePassword('password')"
+                        >
+                            Remove
+                        </button>
+                    </div>
                     <input
                         class="w-full p-3 mt-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
                         type="password"
                         id="password"
                         x-model="settings.password"
-                        placeholder="WiFi Password"
+                        autocomplete="new-password"
+                        :placeholder="passwordHint('password', 'WiFi Password')"
                     />
                     <div
                         class="w-full p-3 mt-2 text-sm text-white bg-red-700 rounded-md"
@@ -266,15 +281,28 @@
                 </div>
             </div>
 
-            <label for="otaPass" class="block text-left text-lg mt-4">
-                OTA Password (will restart)
-            </label>
+            <div class="flex items-baseline justify-between w-full mt-4">
+                <label for="otaPass" class="text-lg"
+                    >OTA Password (will restart)</label
+                >
+                <button
+                    type="button"
+                    class="text-sm underline text-gray-400 hover:text-white cursor-pointer"
+                    x-show="savedPasswords.includes('otaPass')"
+                    x-cloak
+                    aria-label="Remove the OTA Password"
+                    @click="removePassword('otaPass')"
+                >
+                    Remove
+                </button>
+            </div>
             <input
                 class="w-full p-3 mt-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
                 type="password"
                 id="otaPass"
                 x-model="settings.otaPass"
-                placeholder="Enter OTA Password"
+                autocomplete="new-password"
+                :placeholder="passwordHint('otaPass', 'Enter OTA Password')"
             />
             <div
                 class="w-full p-3 mt-2 text-sm text-white bg-red-700 rounded-md"
@@ -360,7 +388,7 @@
                 </div>
             </div>
 
-            <div class="gap-2 grid grid-cols-2">
+            <div class="gap-2 grid grid-cols-2 items-end">
                 <div>
                     <label class="block text-left text-lg mt-4" for="mqtt_user">
                         MQTT Username
@@ -374,15 +402,30 @@
                     />
                 </div>
                 <div>
-                    <label class="block text-left text-lg mt-4" for="mqtt_pass">
-                        MQTT Password
-                    </label>
+                    <div
+                        class="flex items-baseline justify-between w-full mt-4"
+                    >
+                        <label for="mqtt_pass" class="text-lg"
+                            >MQTT Password</label
+                        >
+                        <button
+                            type="button"
+                            class="text-sm underline text-gray-400 hover:text-white cursor-pointer"
+                            x-show="savedPasswords.includes('mqtt_pass')"
+                            x-cloak
+                            aria-label="Remove the MQTT Password"
+                            @click="removePassword('mqtt_pass')"
+                        >
+                            Remove
+                        </button>
+                    </div>
                     <input
                         class="w-full p-3 mt-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
                         type="password"
                         id="mqtt_pass"
                         x-model="settings.mqtt_pass"
-                        placeholder="optional"
+                        autocomplete="new-password"
+                        :placeholder="passwordHint('mqtt_pass', 'optional')"
                     />
                 </div>
             </div>
