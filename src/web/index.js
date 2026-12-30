@@ -121,6 +121,24 @@ document.addEventListener("alpine:init", () => {
             arr[index] = value;
             this.settings.wire1Offsets = arr.join(",");
         },
+        showOffsetHelp() {
+            const { stepsPerRot, charset } = this.settings;
+            const flap = Math.round(stepsPerRot / charset);
+            this.$dispatch("open-help", {
+                title: "Offsets",
+                content: `
+                    <p>An offset moves all letters of one module together. The boxes are in the same order as the modules.</p>
+                    <ul class="list-disc list-inside mt-3">
+                        <li>One flap is about <strong>${flap}</strong> steps.</li>
+                        <li>It shows the letter <strong>after</strong> the right one: add ${flap}.</li>
+                        <li>It shows the letter <strong>before</strong> the right one: subtract ${flap}.</li>
+                    </ul>
+                    <p class="mt-3">Saving a change restarts the display.</p>
+                    <p class="mt-3">For the best result, use the calibration tool with a webcam. It sets every letter for you.</p>
+                    <a href="https://drewferg11.github.io/Split-Flap-Display/firmware/calibration/" target="_blank" rel="noopener"
+                        class="block w-full mt-4 p-3 text-center font-semibold rounded-md bg-green-600 hover:bg-green-500 text-white">Open the calibration guide</a>`,
+            });
+        },
         get wire1Count() {
             return this.wire1AddressArray.length;
         },
