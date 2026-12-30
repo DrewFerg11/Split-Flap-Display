@@ -1,16 +1,16 @@
 name: CI / Labeler
 
 # Labels PRs from their Conventional-Commit-style title prefix (feat:, fix:,
-# docs:, deps:) so GitHub's release notes group them per .github/release.yml
-# without anyone hand-labeling. Purely additive: it never removes existing
-# labels, so a manual label always wins.
+# docs:, deps:), or else from their branch name (feat/..., fix/...), so GitHub's
+# release notes group them per .github/release.yml without anyone hand-labeling.
+# Purely additive: it never removes existing labels, so a manual label always wins.
 #
-# Uses pull_request_target so PRs from forks still get a write-scoped token
-# (a plain pull_request token is read-only on forks). We only read the PR title
-# for string matching and never check out or run PR code, so this is safe.
+# PRs from forks and from Dependabot are skipped: their token can't add labels,
+# and GitHub blocks pull_request_target, which could, on public repositories.
+# Label fork PRs by hand; Dependabot labels its own.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
@@ -23,9 +23,12 @@ concurrency:
 
 jobs:
   label:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Apply label from title prefix
+      - name: Apply label from title or branch prefix
         uses: actions/github-script@v7
         with:
           script: |
@@ -43,9 +46,12 @@ jobs:
             const title = context.payload.pull_request.title || "";
             // Match a leading "type" with optional "(scope)" and optional "!":
             //   feat: ...   fix(api): ...   docs!: ...
-            const m = title.match(/^\s*(\w+)(?:\([^)]*\))?!?:/);
+            const branch = context.payload.pull_request.head.ref;
+            const m =
+              title.match(/^\s*(\w+)(?:\([^)]*\))?!?:/) ||
+              branch.match(/^(\w+)\//);
             if (!m) {
-              core.info(`No conventional prefix in title: "${title}"`);
+              core.info(`No known prefix in "${title}" or "${branch}"`);
               return;
             }
 
