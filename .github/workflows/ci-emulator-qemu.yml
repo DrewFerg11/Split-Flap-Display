@@ -12,17 +12,15 @@ on:
   schedule:
     - cron: "23 7 * * *" # 07:23 UTC daily
   workflow_dispatch:
+  pull_request:
+    paths: [".github/emulator.json"] # try a new emulator version before it's merged
 
 permissions:
   contents: read
 
 concurrency:
-  group: nightly-qemu
+  group: nightly-qemu-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  # Same emulator as the native check and the release gate. Update all three together.
-  FLAPSIM_IMAGE: ghcr.io/drewferg11/split-flap-display-emulator:0.2.0@sha256:aef570747499c185d819ce51ac9aeea37d5768584398d01b9df8c4c759866b63
 
 jobs:
   qemu:
@@ -87,6 +85,9 @@ jobs:
             0xe000 "$PKG_DIR/tools/partitions/boot_app0.bin" \
             0x10000 .pio/build/esp32_n4/firmware.bin \
             0x310000 .pio/build/esp32_n4/littlefs.bin
+
+      - name: Read the emulator version
+        run: python3 build/scripts/emulator_pin.py >> "$GITHUB_ENV"
 
       - name: Pull the emulator image
         run: docker pull "$FLAPSIM_IMAGE"

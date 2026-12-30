@@ -1,0 +1,67 @@
+name: Emulator / Update version
+
+# Once a day, looks for a newer Split-Flap-Display-Emulator release and opens a pull
+# request that moves .github/emulator.json to it. The pull request runs the native
+# scenarios and boots the real firmware image under QEMU, so a release that doesn't work
+# with this firmware shows up there. It never merges anything.
+#
+# To test it, run it by hand on a branch whose emulator.json names an older version: the
+# pull request goes to the branch it was started on.
+
+on:
+    schedule:
+        - cron: "41 6 * * *"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: emulator-update
+    cancel-in-progress: false
+
+jobs:
+    update:
+        name: Update the emulator version
+        if: github.repository == 'DrewFerg11/Split-Flap-Display' # not in forks
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        steps:
+            # A pull request opened with the workflow's own token starts no checks; the app's does.
+            - id: app
+              uses: actions/create-github-app-token@v2
+              with:
+                  app-id: ${{ secrets.GH_APP_ID }}
+                  private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+                  permission-contents: write
+                  permission-pull-requests: write
+            - uses: actions/checkout@v4
+              with:
+                  token: ${{ steps.app.outputs.token }}
+            - name: Look for a newer release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: python3 build/scripts/emulator_pin.py --update
+            - name: Open the pull request
+              env:
+                  GH_TOKEN: ${{ steps.app.outputs.token }}
+                  BASE: ${{ github.ref_name }}
+              run: |
+                  if git diff --quiet; then exit 0; fi
+                  old=$(git show HEAD:.github/emulator.json | jq -r .version)
+                  new=$(jq -r .version .github/emulator.json)
+                  branch="ci/emulator-v$new"
+                  # Any state: a pull request someone closed is not opened again the next day.
+                  if [ -n "$(gh pr list --head "$branch" --base "$BASE" --state all --json number --jq '.[].number')" ]; then
+                    echo "There is already a pull request for v$new."
+                    exit 0
+                  fi
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git switch -q -c "$branch"
+                  git commit -q -a -m "ci: use emulator v$new"
+                  git push -q --force origin "$branch"
+                  compare="https://github.com/DrewFerg11/Split-Flap-Display-Emulator/compare/v$old...v$new"
+                  gh pr create --base "$BASE" --head "$branch" --title "ci: use emulator v$new" --body "Moves the pull request checks, the nightly run and the release check from emulator v$old to v$new ([changes]($compare)).
+
+                  A failing emulator check here means the new version and this firmware don't agree. Read the emulator's changes before fixing either side."
