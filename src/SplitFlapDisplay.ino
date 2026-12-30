@@ -290,7 +290,9 @@ void loop() {
     reconnectIfNeeded();
 
     webServer.checkRebootRequired();
-    yield();
+    // Not yield(): without a real pause, web requests took seconds in the emulator while a
+    // two-row message was showing.
+    delay(1);
 }
 
 void singleInputMode() {
