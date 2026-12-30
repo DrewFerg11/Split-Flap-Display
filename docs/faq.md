@@ -70,6 +70,15 @@
 ??? question "How do I update the firmware over Wi-Fi (OTA)?"
     Set an OTA password in the settings page, then add that password as the `auth` flag in `platformio.ini` and use an `*_ota` environment (e.g. `esp32_n4_ota`) for subsequent uploads.
 
+??? question "Can I stop other people on my network from changing the display?"
+    Yes — set an **Admin Password** on the settings page. From then on, the display asks for it before anyone can change the text, the settings or the calibration. Your browser remembers it.
+
+    - **It isn't encrypted.** The display has no HTTPS, so someone who can read your network traffic can also read the password. Don't use one you use anywhere else.
+    - **Looking stays open:** anyone on your network can still open the page and see the settings, but not the saved passwords.
+    - **MQTT and wireless uploads** don't use it. They have their own passwords.
+    - **Your own scripts** need to send it with every `POST` request, in the header `X-Admin-Password`. Without it they get the answer `401`.
+    - **If you forget it,** use **Install (full flash)** in the [web flasher](firmware/install-web-flasher.md). It erases everything, including Wi-Fi and calibration.
+
 ??? question "Does it support MQTT / smart home integration?"
     Yes — the firmware has built-in MQTT support, including dual-bus awareness. You can publish display updates from Home Assistant, Node-RED, or any MQTT broker. Configure the broker connection in the settings page after flashing.
 

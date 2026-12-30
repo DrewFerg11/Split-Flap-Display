@@ -23,6 +23,7 @@ JsonSettings settings = JsonSettings("config", {
     {"name", JsonSetting("My Display")},
     {"mdns", JsonSetting("splitflap")},
     {"otaPass", JsonSetting("")},
+    {"adminPass", JsonSetting("")},
     {"timezone", JsonSetting("UTC0")},
     {"dateFormat", JsonSetting("{dd}-{mm}-{yy}")},
     {"timeFormat", JsonSetting("{HH}:{mm}")},
