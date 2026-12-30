@@ -78,12 +78,12 @@ Plug the ESP32 into your computer. The installer auto-detects which chip you hav
 Both buttons open a confirmation dialog before anything is written. Pick based on what you're starting from:
 
 - **Install (full flash)** — a clean factory image. **Erases everything first**: Wi-Fi credentials, MQTT config, module calibration, all of it. Use this for a brand-new board, or any time you want a fresh start. **Always safe** — the image includes the bootloader.
-- **Update Firmware Only** — an in-place app update that **keeps** your Wi-Fi/MQTT settings and calibration. Use this on a board already running this firmware that just needs the latest version.
+- **Update Firmware Only** — an in-place update of the firmware and the display's web pages that **keeps** your Wi-Fi/MQTT settings and calibration. (Up to v1.5.0, it left the old web pages in place.) Use this on a board already running this firmware that just needs the latest version.
 
 !!! danger "Read this before using Update Firmware Only"
     **Update Firmware Only is only safe on a board that was rebooted within the last ~5 minutes, with USB still connected.** It relies on Improv to detect that the board is already running this firmware and skip the erase — but the firmware only listens for Improv for the first 5 minutes after boot, then stops.
 
-    If Improv isn't responding (board powered on longer than that, or not freshly rebooted), the flasher can't detect the running firmware, so it **erases the whole chip and then writes only the app** — leaving no bootloader and an **unbootable board**, recoverable only with **Install**.
+    If Improv isn't responding (board powered on longer than that, or not freshly rebooted), the flasher can't detect the running firmware, so it **erases the whole chip and then writes only the update** — leaving no bootloader and an **unbootable board**, recoverable only with **Install**.
 
     **So:** unplug and replug (or use **Restart Device** under **Logs & Console**), wait for the board to finish booting, then use Update Firmware Only promptly. **Not sure you're inside the window? Use Install instead** — it's always safe (but wipes your settings).
 
