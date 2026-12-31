@@ -67,6 +67,18 @@ TEST_F(SketchBehaviorTest, MultipleWordsAdvanceAtBoundaryAndWrap) {
     EXPECT_EQ(display.lastMessage, "TWO");
     EXPECT_EQ(webServer.wordIndex, 0);
 }
+// After a restart the saved mode is still "multiple", but the words were only in memory.
+// Without the guard this is a division by zero, which ends the test run.
+TEST_F(SketchBehaviorTest, MultipleWordsModeWithNoWordsDoesNothing) {
+    webServer.mode = 1;
+    webServer.multiple = "";
+    webServer.words = 0;
+    fakeMillis = 5000;
+    loop();
+    loop();
+    EXPECT_EQ(display.writeCalls, 0);
+    EXPECT_EQ(webServer.wordIndex, 0);
+}
 #ifdef ENABLE_DUAL_I2C
 TEST_F(SketchBehaviorTest, OddDualWordListBlanksTheMissingSecondRowAndWraps) {
     webServer.multiple = "ONE,TWO,THREE";

@@ -541,6 +541,11 @@ void SplitFlapWebServer::startWebServer() {
                 response["type"] = "error";
                 return request->send(400, "application/json", response.as<String>());
             }
+            if (json["words"].as<JsonArray>().size() == 0) {
+                response["message"] = "Word list cannot be empty";
+                response["type"] = "error";
+                return request->send(400, "application/json", response.as<String>());
+            }
             float delay = json["delay"].as<float>();
             if (delay < 1) {
                 response["message"] = "Delay must be at least 1 second";
@@ -573,6 +578,11 @@ void SplitFlapWebServer::startWebServer() {
         } else if (mode == "dual-multiple") {
             if (! json["words"].is<JsonArray>()) {
                 response["message"] = "Invalid words array";
+                response["type"] = "error";
+                return request->send(400, "application/json", response.as<String>());
+            }
+            if (json["words"].as<JsonArray>().size() == 0) {
+                response["message"] = "Word list cannot be empty";
                 response["type"] = "error";
                 return request->send(400, "application/json", response.as<String>());
             }

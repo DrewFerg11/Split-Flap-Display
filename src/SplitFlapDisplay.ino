@@ -306,6 +306,10 @@ void singleInputMode() {
 }
 
 void multiInputMode() {
+    // Only the mode is saved, so after a restart there is no list: nothing to show, and
+    // wrapping the index below would divide by zero (a crash on ESP32 and ESP32-S3).
+    const int numWords = webServer.getNumMultiWords();
+    if (numWords <= 0) return;
     if (millis() - webServer.getLastSwitchMultiTime() > webServer.getMultiWordDelay()) {
         // get user input, extract correct word from index using webserver counter, and display
         String userInput = webServer.getMultiInputString();
@@ -315,7 +319,7 @@ void multiInputMode() {
             webServer.setWrittenString(currWord);
         }
         webServer.setLastSwitchMultiTime(millis());
-        webServer.setMultiWordCurrentIndex((webServer.getMultiWordCurrentIndex() + 1) % (webServer.getNumMultiWords()));
+        webServer.setMultiWordCurrentIndex((webServer.getMultiWordCurrentIndex() + 1) % numWords);
     }
 }
 

@@ -45,10 +45,15 @@ TEST_F(WebCommandTest, InvalidModesWordsAndShortDelaysAreRejected) {
           R"({"mode":"bogus"})",
           R"({"mode":"single","words":"A"})",
           R"({"mode":"multiple","words":["A"],"delay":0})",
+          R"({"mode":"multiple","words":[],"delay":1})",
+          R"({"mode":"dual-multiple","words":[],"delay":1})",
           R"({"mode":"dual-single","row1":"TOP"})"}) {
         auto response = request("/text", json);
         EXPECT_EQ(response.status, 400) << json;
     }
+    // Mode 1 with no words would divide by zero in the main loop
+    EXPECT_NE(web->getMode(), 1);
+    EXPECT_NE(web->getMode(), 8);
 }
 TEST_F(WebCommandTest, CommonUppercaseEscapesAreDecoded) {
     ASSERT_EQ(request("/text", R"({"mode":"single","words":["A%2FB%20%26%21"]})").status, 200);
