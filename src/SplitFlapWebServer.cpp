@@ -348,10 +348,12 @@ static void sendError(AsyncWebServerRequest *request, int status, const String &
 static bool isCrossSite(AsyncWebServerRequest *request) {
     const AsyncWebHeader *origin = request->getHeader("Origin");
     if (! origin) return false;
+    const AsyncWebHeader *host = request->getHeader("Host");
+    if (! host) return true;
     String site = origin->value();
     int scheme = site.indexOf("://");
     if (scheme >= 0) site = site.substring(scheme + 3);
-    return ! site.equalsIgnoreCase(request->host());
+    return ! site.equalsIgnoreCase(host->value());
 }
 
 void SplitFlapWebServer::startWebServer() {

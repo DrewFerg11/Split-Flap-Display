@@ -21,8 +21,6 @@ class AsyncWebServerRequest {
     int method() const { return verb; }
     const char *methodToString() const { return verb == HTTP_POST ? "POST" : "GET"; }
     String url() const { return path; }
-    String hostName = "clock.local";
-    const String &host() const { return hostName; }
     void send(int code, const char * = "", String text = "") {
         status = code;
         body = text;
@@ -60,7 +58,7 @@ class AsyncWebServer {
         req.path = path;
         req.verb = method;
         req.headers = browserHeaders;
-        req.hostName = hostName;
+        if (! hostName.isEmpty()) req.headers["Host"] = {hostName};
         if (adminPassword) req.headers["X-Admin-Password"] = {adminPassword};
         auto handle = [&] { this->handle(req, path, payload, method); };
         middleware ? middleware(&req, handle) : handle();

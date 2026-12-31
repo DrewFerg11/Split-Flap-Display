@@ -148,6 +148,8 @@ TEST_F(WebCommandTest, ChangesSentFromAnotherSitesPageAreRefused) {
     EXPECT_EQ(request("/text", text).status, 200);
     server.browserHeaders["Origin"] = {"http://clock.local"};
     EXPECT_EQ(request("/text", text).status, 403); // the Host the browser used is what counts
+    server.hostName = "";
+    EXPECT_EQ(request("/text", text).status, 403); // an Origin with no Host to compare it to
     server.browserHeaders.clear();
     EXPECT_EQ(request("/settings/reset", "").status, 200);
 }
