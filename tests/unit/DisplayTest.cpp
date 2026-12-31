@@ -63,6 +63,20 @@ TEST_F(DisplayTest, MotionClampsTargetsWrapsAndReleasesCoils) {
     ASSERT_FALSE(bus.writes.empty());
     EXPECT_EQ(bus.writes.back().bytes, (std::vector<uint8_t>{0xe1, 0xff}));
 }
+// Values an older version could have saved. Each stopped the display from starting, so the
+// settings page could not be reached to correct them.
+TEST_F(DisplayTest, StartsWithSavedMotionSettingsThatCannotBeUsed) {
+    Preferences::storage["test-config"]["stepsPerRot"] = 0;
+    Preferences::storage["test-config"]["maxVel"] = 0.0f;
+    Preferences::storage["test-config"]["charset"] = 99;
+    SplitFlapDisplay display(settings);
+    display.init();
+    EXPECT_EQ(display.getCharsetSize(), 37);
+    EXPECT_EQ(display.getModule(0).getStepsPerRot(), 2048);
+    display.writeString("AB", 15, false);
+    EXPECT_EQ(display.getModule(1).getPosition(), display.getModule(1).getStepsPerRot() * 2 / 37);
+    EXPECT_EQ(display.getMoveCount(), 1u);
+}
 TEST_F(DisplayTest, StoredCalibrationIsLoadedAtStartup) {
     ModuleCalibration stored;
     stored.enabled = false;

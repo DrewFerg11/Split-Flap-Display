@@ -10,6 +10,8 @@ class JsonSetting {
     JsonSetting(String v) : text(v) {}
     template <typename T> JsonSetting(T) {}
     JsonSetting(std::initializer_list<int>) {}
+    JsonSetting &between(float, float) { return *this; }
+    JsonSetting &check(bool (*)(int), const char *) { return *this; }
 };
 class JsonSettings {
   public:

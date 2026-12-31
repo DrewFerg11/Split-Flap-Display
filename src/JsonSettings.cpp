@@ -169,6 +169,10 @@ bool JsonSettings::fromJsonLocked(JsonDocument settings) {
         JsonSetting *setting = lookup(key);
         if (setting && ! setting->validate(kv.value().as<String>())) {
             lastValidationError = setting->getLastValidationError();
+            // A number's message doesn't say which one, and not every box shows its own error
+            if (setting->type == JsonSettingType::JST_INT || setting->type == JsonSettingType::JST_FLOAT) {
+                lastValidationError = String(key) + " " + lastValidationError;
+            }
             lastValidationKey = String(key);
             return false;
         }
@@ -181,11 +185,20 @@ bool JsonSettings::fromJsonLocked(JsonDocument settings) {
         JsonSetting *setting = lookup(key);
         if (! setting) continue;
 
+        // Numbers are stored as validate() read them, not by a second conversion that could
+        // read the same text differently.
+        double number = 0;
         switch (setting->type) {
             case JsonSettingType::JST_INT_VECTOR:
             case JsonSettingType::JST_STR: preferences.putString(key, kv.value().as<String>()); break;
-            case JsonSettingType::JST_INT: preferences.putInt(key, kv.value().as<int>()); break;
-            case JsonSettingType::JST_FLOAT: preferences.putFloat(key, kv.value().as<float>()); break;
+            case JsonSettingType::JST_INT:
+                JsonSetting::parseNumber(kv.value().as<String>(), number);
+                preferences.putInt(key, (int) number);
+                break;
+            case JsonSettingType::JST_FLOAT:
+                JsonSetting::parseNumber(kv.value().as<String>(), number);
+                preferences.putFloat(key, (float) number);
+                break;
         }
     }
 

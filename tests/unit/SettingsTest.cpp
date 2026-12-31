@@ -1,5 +1,6 @@
 #include "Configuration.h"
 
+#include <BoardPins.h>
 #include <Preferences.h>
 #include <gtest/gtest.h>
 class SettingsTest : public testing::Test {
@@ -182,4 +183,85 @@ TEST_F(SettingsTest, UnsetKeysUseDefaultsWithoutMissingKeyReads) {
     EXPECT_STREQ(exported["name"].as<const char *>(), "Default");
     EXPECT_STREQ(exported["wireOffsets"].as<const char *>(), "0,1");
     EXPECT_EQ(Preferences::absentReads, 0);
+}
+// The settings page sends numbers as text, and an emptied box as "". Stored as 0, stepsPerRot
+// divided by zero at the next start and maxVel made every move endless.
+TEST_F(SettingsTest, NumberSettingsRefuseWhatIsNotANumber) {
+    auto s = configuration();
+    for (const char *json :
+         {R"({"stepsPerRot":""})",
+          R"({"stepsPerRot":"abc"})",
+          R"({"stepsPerRot":"12abc"})",
+          R"({"stepsPerRot":" 12"})",
+          R"({"stepsPerRot":"0x10"})",
+          R"({"stepsPerRot":"1.5"})",
+          R"({"stepsPerRot":1.5})",
+          R"({"stepsPerRot":"99999999999"})",
+          R"({"stepsPerRot":true})",
+          R"({"stepsPerRot":null})",
+          R"({"stepsPerRot":[96]})"}) {
+        EXPECT_FALSE(apply(s, json)) << json;
+        EXPECT_STREQ(s.getLastValidationKey().c_str(), "stepsPerRot") << json;
+        EXPECT_STREQ(s.getLastValidationError().c_str(), "stepsPerRot must be a whole number") << json;
+    }
+    for (const char *json :
+         {R"({"maxVel":""})", R"({"maxVel":"fast"})", R"({"maxVel":"1e999"})", R"({"maxVel":"nan"})"}) {
+        EXPECT_FALSE(apply(s, json)) << json;
+        EXPECT_STREQ(s.getLastValidationError().c_str(), "maxVel must be a number") << json;
+    }
+    EXPECT_FALSE(apply(s, R"({"name":"Should not save","stepsPerRot":""})"));
+    EXPECT_EQ(Preferences::writes, 0);
+    EXPECT_EQ(Preferences::openSessions, 0);
+}
+TEST_F(SettingsTest, NumbersAreStoredAsTheyWereChecked) {
+    auto s = configuration();
+    ASSERT_TRUE(apply(s, R"({"stepsPerRot":"1e3","magnetPosition":"-12","displayOffset":7.0,"maxVel":"12.5"})"));
+    EXPECT_EQ(s.getInt("stepsPerRot"), 1000);
+    EXPECT_EQ(s.getInt("magnetPosition"), -12);
+    EXPECT_EQ(s.getInt("displayOffset"), 7);
+    EXPECT_FLOAT_EQ(s.getFloat("maxVel"), 12.5f);
+}
+TEST_F(SettingsTest, LimitsRefuseValuesThatWouldStopTheDisplay) {
+    JsonSettings s(
+        "config",
+        {{"stepsPerRot", JsonSetting(2048).between(1000, 5000)},
+         {"maxVel", JsonSetting(15.0f).between(2, 30)},
+         {"charset", JsonSetting(37).check([](int size) { return size == 37 || size == 48; }, "37 or 48")},
+         {"sdaPin", JsonSetting(21).check(isUsablePin, "a pin this board can use for I2C")}}
+    );
+    for (const char *json :
+         {R"({"stepsPerRot":0})", R"({"stepsPerRot":-1})", R"({"stepsPerRot":"999"})", R"({"stepsPerRot":5001})"}) {
+        EXPECT_FALSE(apply(s, json)) << json;
+        EXPECT_STREQ(s.getLastValidationError().c_str(), "stepsPerRot must be between 1000 and 5000") << json;
+    }
+    for (const char *json : {R"({"maxVel":0})", R"({"maxVel":"1.9"})", R"({"maxVel":-15})", R"({"maxVel":30.5})"}) {
+        EXPECT_FALSE(apply(s, json)) << json;
+        EXPECT_STREQ(s.getLastValidationError().c_str(), "maxVel must be between 2 and 30") << json;
+    }
+    EXPECT_FALSE(apply(s, R"({"charset":99})"));
+    EXPECT_STREQ(s.getLastValidationError().c_str(), "charset must be 37 or 48");
+    EXPECT_FALSE(apply(s, R"({"sdaPin":6})"));
+    EXPECT_STREQ(s.getLastValidationError().c_str(), "sdaPin must be a pin this board can use for I2C");
+    EXPECT_EQ(Preferences::writes, 0);
+
+    for (const char *json :
+         {R"({"stepsPerRot":1000})",
+          R"({"stepsPerRot":"5000"})",
+          R"({"maxVel":2})",
+          R"({"maxVel":"30"})",
+          R"({"charset":48})",
+          R"({"sdaPin":"22"})"}) {
+        EXPECT_TRUE(apply(s, json)) << json;
+    }
+    EXPECT_EQ(s.getInt("stepsPerRot"), 5000);
+    EXPECT_FLOAT_EQ(s.getFloat("maxVel"), 30.0f);
+    EXPECT_EQ(s.getInt("charset"), 48);
+    EXPECT_EQ(s.getInt("sdaPin"), 22);
+}
+// Host tests build the plain ESP32 table.
+TEST_F(SettingsTest, PinsThatGoToTheFlashOrCannotDriveABusAreNotUsable) {
+    for (int pin : {21, 22, 32, 33, 0, 5, 12, 19, 23, 25, 27}) EXPECT_TRUE(isUsablePin(pin)) << pin;
+    for (int pin : {-1, 6, 7, 8, 9, 10, 11, 20, 24, 28, 31, 34, 35, 36, 39, 40, 100}) {
+        EXPECT_FALSE(isUsablePin(pin)) << pin;
+    }
 }
