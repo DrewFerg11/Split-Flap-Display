@@ -16,6 +16,7 @@ class WebCommandTest : public testing::Test {
         WiFi = WiFiFake{};
         LittleFS = LittleFSFake{};
         ArduinoOTA = OTAFake{};
+        MDNS = MDNSFake{};
         ESP = EspFake{};
         configuredTimezone = "";
         web = std::make_unique<SplitFlapWebServer>(settings);
@@ -48,6 +49,43 @@ TEST_F(WebCommandTest, InvalidModesWordsAndShortDelaysAreRejected) {
           R"({"mode":"dual-single","row1":"TOP"})"}) {
         auto response = request("/text", json);
         EXPECT_EQ(response.status, 400) << json;
+    }
+}
+// startMDNS() used to wait forever when mDNS refused the name. It runs before the web server
+// starts, so the display could only be recovered over USB.
+TEST_F(WebCommandTest, ANameMdnsRefusesDoesNotStopTheBoot) {
+    settings.putString("mdns", ""); // as a version without the check below could save it
+    web->startMDNS();
+    EXPECT_EQ(MDNS.names, (std::vector<std::string>{"", "splitflap"}));
+    EXPECT_EQ(MDNS.name, "splitflap");
+
+    MDNS = MDNSFake{};
+    MDNS.works = false;
+    web->startMDNS(); // returns
+    EXPECT_EQ(MDNS.names.size(), 2u);
+
+    MDNS = MDNSFake{};
+    settings.putString("mdns", "hall-display");
+    web->startMDNS();
+    EXPECT_EQ(MDNS.names, (std::vector<std::string>{"hall-display"}));
+}
+TEST_F(WebCommandTest, NetworkNamesThatCannotWorkAreRefused) {
+    std::string longest(63, 'a');
+    for (const std::string &bad : std::vector<std::string>{
+             "", "my display", "split.flap", "a/b", "#", "-clock", "clock-", "gr\u00fcn", longest + "a"
+         }) {
+        auto response = request("/settings", ("{\"name\":\"New\",\"mdns\":\"" + bad + "\"}").c_str());
+        EXPECT_EQ(response.status, 400) << bad;
+        EXPECT_NE(std::string(response.body.c_str()).find(R"("key":"mdns")"), std::string::npos) << bad;
+    }
+    EXPECT_EQ(request("/settings", R"({"mdns":null})").status, 400);
+    EXPECT_STREQ(settings.getString("mdns").c_str(), "clock");
+    EXPECT_STREQ(settings.getString("name").c_str(), "Default");
+    EXPECT_FALSE(web->getAttemptReconnect());
+
+    for (const std::string &good : std::vector<std::string>{"splitflap", "Hall-Display-2", "old_name", "a", longest}) {
+        EXPECT_EQ(request("/settings", ("{\"mdns\":\"" + good + "\"}").c_str()).status, 200) << good;
+        EXPECT_STREQ(settings.getString("mdns").c_str(), good.c_str());
     }
 }
 TEST_F(WebCommandTest, CommonUppercaseEscapesAreDecoded) {
