@@ -308,6 +308,36 @@ TEST_F(WebCommandTest, DualWordsAreNeverReadFromTwoDifferentLists) {
     sender.join();
     EXPECT_EQ(mixed, 0);
 }
+// The main loop copies these texts while the web server's task replaces them. Unlocked, a
+// copy could read memory the other side had just freed. Long texts, so each one is its own
+// allocation; the memory-checked build reports the bad read if the lock goes missing.
+TEST_F(WebCommandTest, TextsAreCopiedSafelyWhileTheyAreReplaced) {
+    const std::string a(200, 'A'), b(300, 'B');
+    const std::string single[] = {
+        R"({"mode":"single","words":[")" + a + R"("]})", R"({"mode":"single","words":[")" + b + R"("]})"
+    };
+    const std::string multiple[] = {
+        R"({"mode":"multiple","delay":1,"words":[")" + a + R"("]})",
+        R"({"mode":"multiple","delay":1,"words":[")" + b + R"("]})"
+    };
+    std::atomic<bool> done{false};
+    std::thread sender([&] {
+        for (int i = 0; i < 1500; ++i) {
+            request("/text", single[i % 2].c_str());
+            request("/text", multiple[i % 2].c_str());
+        }
+        done = true;
+    });
+    int torn = 0;
+    auto whole = [&](const String &text) { return text.length() == 0 || text.c_str() == a || text.c_str() == b; };
+    while (! done) {
+        if (! whole(web->getInputString()) || ! whole(web->getMultiInputString())) ++torn;
+        web->setWrittenString(web->getInputString()); // as the main loop does after showing it
+        if (! whole(web->getWrittenString())) ++torn;
+    }
+    sender.join();
+    EXPECT_EQ(torn, 0);
+}
 // The web server's task and the main loop use the rows at the same time
 TEST_F(WebCommandTest, DualRowsAreNeverReadFromTwoDifferentMessages) {
     const char *first = R"({"mode":"dual-single","row1":"AAAAAAAA","row2":"AAAAAAAA"})";
