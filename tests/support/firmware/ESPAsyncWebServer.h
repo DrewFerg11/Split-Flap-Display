@@ -21,6 +21,8 @@ class AsyncWebServerRequest {
     int method() const { return verb; }
     const char *methodToString() const { return verb == HTTP_POST ? "POST" : "GET"; }
     String url() const { return path; }
+    String hostName = "clock.local";
+    const String &host() const { return hostName; }
     void send(int code, const char * = "", String text = "") {
         status = code;
         body = text;
@@ -50,11 +52,15 @@ class AsyncWebServer {
     void addMiddleware(std::function<void(AsyncWebServerRequest *, ArMiddlewareNext)> fn) { middleware = fn; }
     template <typename... Args> void serveStatic(Args...) {}
     void begin() {}
+    std::map<std::string, AsyncWebHeader> browserHeaders; // sent with every request, e.g. Origin
+    String hostName = "clock.local";
     AsyncWebServerRequest
     request(const char *path, const char *payload, int method = HTTP_POST, const char *adminPassword = nullptr) {
         AsyncWebServerRequest req;
         req.path = path;
         req.verb = method;
+        req.headers = browserHeaders;
+        req.hostName = hostName;
         if (adminPassword) req.headers["X-Admin-Password"] = {adminPassword};
         auto handle = [&] { this->handle(req, path, payload, method); };
         middleware ? middleware(&req, handle) : handle();

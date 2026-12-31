@@ -342,10 +342,27 @@ static void sendError(AsyncWebServerRequest *request, int status, const String &
     request->send(status, "application/json", response.as<String>());
 }
 
+// True when a browser sent this from a page of another site. Browsers put the page's site in
+// Origin on every request that changes something; curl, scripts and Home Assistant send none.
+// "null" (a local file, a sandboxed frame) is another site too.
+static bool isCrossSite(AsyncWebServerRequest *request) {
+    const AsyncWebHeader *origin = request->getHeader("Origin");
+    if (! origin) return false;
+    String site = origin->value();
+    int scheme = site.indexOf("://");
+    if (scheme >= 0) site = site.substring(scheme + 3);
+    return ! site.equalsIgnoreCase(request->host());
+}
+
 void SplitFlapWebServer::startWebServer() {
     // Runs before every handler, so a new one is protected too. Reading needs no password.
     server.addMiddleware([this](AsyncWebServerRequest *request, ArMiddlewareNext next) {
         if (request->method() != HTTP_GET && request->method() != HTTP_HEAD) {
+            // Without this, any web page open in a browser on the same network could reset the
+            // display: /settings/reset takes a plain form post, which a browser sends anywhere.
+            if (isCrossSite(request)) {
+                return sendError(request, 403, "Requests from other sites are refused");
+            }
             String adminPass = settings.getString("adminPass");
             const AsyncWebHeader *entered = request->getHeader("X-Admin-Password");
             if (adminPass != "" && (! entered || entered->value() != adminPass)) {

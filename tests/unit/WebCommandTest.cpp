@@ -117,6 +117,40 @@ TEST_F(WebCommandTest, EveryChangeNeedsTheAdminPasswordOnceSet) {
     EXPECT_EQ(request("/settings", R"({"adminPass":""})", HTTP_POST, "s3cret!").status, 200);
     EXPECT_EQ(request("/text", text).status, 200);
 }
+// A browser sends a plain form post to any address, so without this check any web page could
+// reset a display that has no admin password.
+TEST_F(WebCommandTest, ChangesSentFromAnotherSitesPageAreRefused) {
+    auto &server = *AsyncWebServer::active;
+    const char *text = R"({"mode":"single","words":["NEW"]})";
+    EXPECT_EQ(request("/text", R"({"mode":"single","words":["OLD"]})").status, 200);
+    settings.putString("name", "Kept");
+
+    for (const char *origin :
+         {"http://evil.example", "https://clock.local.evil.example", "http://clock.local:8080", "null", ""}) {
+        server.browserHeaders["Origin"] = {origin};
+        for (const char *path : {"/settings/reset", "/text", "/settings", "/calibration", "/calibration/move"}) {
+            auto refused = request(path, text);
+            EXPECT_EQ(refused.status, 403) << origin << " " << path;
+            EXPECT_STREQ(refused.body.c_str(), R"({"type":"error","message":"Requests from other sites are refused"})");
+        }
+        EXPECT_EQ(request("/settings", "", HTTP_GET).status, 200) << origin; // reading stays open
+    }
+    EXPECT_STREQ(web->getInputString().c_str(), "OLD");
+    EXPECT_STREQ(settings.getString("name").c_str(), "Kept");
+
+    // The display's own pages, by name or by address, and clients that send no Origin
+    for (const char *origin : {"http://clock.local", "http://CLOCK.local"}) {
+        server.browserHeaders["Origin"] = {origin};
+        EXPECT_EQ(request("/text", text).status, 200) << origin;
+    }
+    server.hostName = "192.168.4.1";
+    server.browserHeaders["Origin"] = {"http://192.168.4.1"};
+    EXPECT_EQ(request("/text", text).status, 200);
+    server.browserHeaders["Origin"] = {"http://clock.local"};
+    EXPECT_EQ(request("/text", text).status, 403); // the Host the browser used is what counts
+    server.browserHeaders.clear();
+    EXPECT_EQ(request("/settings/reset", "").status, 200);
+}
 TEST_F(WebCommandTest, AdminPasswordsThatAHeaderCannotCarryAreRefused) {
     std::string longest(64, 'x');
     for (const std::string &bad : std::vector<std::string>{

@@ -46,6 +46,16 @@ class String {
         const auto pos = value.find(ch);
         return pos == std::string::npos ? -1 : static_cast<int>(pos);
     }
+    int indexOf(const String &text) const {
+        const auto pos = value.find(text.value);
+        return pos == std::string::npos ? -1 : static_cast<int>(pos);
+    }
+    bool equalsIgnoreCase(const String &other) const {
+        return value.size() == other.value.size() &&
+            std::equal(value.begin(), value.end(), other.value.begin(), [](unsigned char a, unsigned char b) {
+            return std::tolower(a) == std::tolower(b);
+        });
+    }
     String substring(unsigned int start) const { return substring(start, length()); }
     String &operator+=(const String &other) {
         value += other.value;
