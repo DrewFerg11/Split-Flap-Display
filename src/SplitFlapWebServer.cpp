@@ -27,9 +27,9 @@ SplitFlapWebServer::SplitFlapWebServer(JsonSettings &settings)
 void SplitFlapWebServer::init() {
     if (! LittleFS.begin()) {
         Serial.println("An Error has occurred while mounting LittleFS");
-        return;
     }
 
+    // Also without the filesystem: it then uses UTC, and still starts the time sync
     setTimezone();
 }
 
@@ -342,6 +342,11 @@ static void sendError(AsyncWebServerRequest *request, int status, const String &
     request->send(status, "application/json", response.as<String>());
 }
 
+// Shown instead of the pages when the filesystem image isn't on the board, which is what
+// `pio run -t upload` without `uploadfs` leaves behind.
+static const char MISSING_PAGES[] =
+    "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>" "<title>Split Flap Display</title>" "<body style='font-family:sans-serif;max-width:32em;margin:2em auto;padding:0 1em'>" "<h1>Web pages not installed</h1>" "<p>The firmware on this display is running, but its web pages are missing.</p>" "<p>Install them with the <a href='https://drewferg11.github.io/Split-Flap-Display/firmware/install-web-flasher/'>" "web flasher</a>: choose <b>Update Firmware Only</b>, which keeps your settings.</p>" "<p>Building it yourself? Run <code>pio run -t uploadfs</code>.</p>";
+
 void SplitFlapWebServer::startWebServer() {
     // Runs before every handler, so a new one is protected too. Reading needs no password.
     server.addMiddleware([this](AsyncWebServerRequest *request, ArMiddlewareNext next) {
@@ -357,13 +362,11 @@ void SplitFlapWebServer::startWebServer() {
 
     server.on("/", HTTP_GET, [this](AsyncWebServerRequest *request) { request->redirect("/index.html"); });
 
+    // Without the pages the API below must still start: it used to be skipped along with
+    // them, which left the display with no web server at all.
+    int pages = 0;
     File root = LittleFS.open("/");
-    if (! root || ! root.isDirectory()) {
-        Serial.println("Failed to open directory or not a directory");
-        return;
-    }
-
-    File file = root.openNextFile();
+    File file = root && root.isDirectory() ? root.openNextFile() : File();
     while (file) {
         if (String(file.name()).endsWith(".gz")) {
             const char *filename = file.name();
@@ -372,8 +375,17 @@ void SplitFlapWebServer::startWebServer() {
             filename = tempFilename.c_str();
 
             server.serveStatic(filename, LittleFS, filename, "max-age=600");
+            pages++;
         }
         file = root.openNextFile();
+    }
+    if (pages == 0) {
+        Serial.println("[ERROR] No web pages on the filesystem: showing how to install them");
+        for (const char *page : {"/index.html", "/settings.html"}) {
+            server.on(page, HTTP_GET, [](AsyncWebServerRequest *request) {
+                request->send(200, "text/html", MISSING_PAGES);
+            });
+        }
     }
 
     server.on("/settings", HTTP_GET, [this](AsyncWebServerRequest *request) {
