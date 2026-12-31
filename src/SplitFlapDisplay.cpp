@@ -65,13 +65,7 @@ static bool beginWire1OnItsCore(int sda, int scl) {
 }
 #endif
 
-void SplitFlapDisplay::init() {
-    stepsPerRot = settings.getInt("stepsPerRot");
-    displayOffset = settings.getInt("displayOffset");
-    magnetPosition = settings.getInt("magnetPosition");
-    maxVel = settings.getFloat("maxVel");
-    charSetSize = settings.getInt("charset");
-
+void SplitFlapDisplay::loadBusSettings() {
     // Wire (Bus 1)
     std::vector<int> wAddrs = settings.getIntVector("wireAddresses");
     std::vector<int> wOffsets = settings.getIntVector("wireOffsets");
@@ -80,6 +74,8 @@ void SplitFlapDisplay::init() {
         wireAddresses[i] = (uint8_t) wAddrs[i];
         wireOffsets[i] = wOffsets[i];
     }
+    SDAPin = settings.getInt("sdaPin");
+    SCLPin = settings.getInt("sclPin");
 
 #ifdef ENABLE_DUAL_I2C
     // Wire1 (Bus 2)
@@ -90,27 +86,62 @@ void SplitFlapDisplay::init() {
         wire1Addresses[i] = (uint8_t) w1Addrs[i];
         wire1Offsets[i] = w1Offsets[i];
     }
+    SDA2Pin = settings.getInt("sda2Pin");
+    SCL2Pin = settings.getInt("scl2Pin");
 #else
     wire1Count = 0;
 #endif
 
     numModules = wireCount + wire1Count;
+}
 
-    // Init Wire (Bus 1)
-    SDAPin = settings.getInt("sdaPin");
-    SCLPin = settings.getInt("sclPin");
+// releaseCoils() needs the buses before init() runs. Starting one twice is not an option for
+// Wire1: it has to be started on its own core (see WIRE1_CORE).
+void SplitFlapDisplay::beginBuses() {
+    if (busesStarted) return;
+    busesStarted = true;
+
     Wire.begin(SDAPin, SCLPin);
     Wire.setClock(400000);
 
 #ifdef ENABLE_DUAL_I2C
-    // Init Wire1 (Bus 2)
-    SDA2Pin = settings.getInt("sda2Pin");
-    SCL2Pin = settings.getInt("scl2Pin");
-    bool wire1Ok = beginWire1OnItsCore(SDA2Pin, SCL2Pin);
+    wire1Ok = beginWire1OnItsCore(SDA2Pin, SCL2Pin);
     if (! wire1Ok) {
         Serial.printf("[ERROR] Wire1.begin() failed (SDA=%d, SCL=%d)\n", SDA2Pin, SCL2Pin);
     }
+#endif
+}
 
+// A PCF8575 powers up with every pin high, which turns on all four coils of its motor. Until
+// something writes to it, every motor draws its full current: enough to pull the 5 V supply
+// down on a large display (#52). backgroundTick() between writes because a bus with nothing
+// on it makes each write wait for its timeout, and the web flasher is waiting for an answer.
+void SplitFlapDisplay::releaseCoils() {
+    loadBusSettings();
+    beginBuses();
+    for (int i = 0; i < wireCount; i++) {
+        SplitFlapModule::releaseCoils(&Wire, wireAddresses[i]);
+        backgroundTick();
+    }
+#ifdef ENABLE_DUAL_I2C
+    for (int i = 0; wire1Ok && i < wire1Count; i++) {
+        SplitFlapModule::releaseCoils(&Wire1, wire1Addresses[i]);
+        backgroundTick();
+    }
+#endif
+}
+
+void SplitFlapDisplay::init() {
+    stepsPerRot = settings.getInt("stepsPerRot");
+    displayOffset = settings.getInt("displayOffset");
+    magnetPosition = settings.getInt("magnetPosition");
+    maxVel = settings.getFloat("maxVel");
+    charSetSize = settings.getInt("charset");
+
+    loadBusSettings();
+    beginBuses();
+
+#ifdef ENABLE_DUAL_I2C
     // This build can drive two rows, but the display may have only one. Once a second row
     // is saved, trust the setting: its cable may just be loose.
     if (wire1Ok && ! settings.isSaved("wire1Addresses") && ! anyWire1ModuleAnswers()) {

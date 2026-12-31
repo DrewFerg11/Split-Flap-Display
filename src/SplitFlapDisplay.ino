@@ -189,6 +189,10 @@ void setup() {
     improv.onImprovConnected(improvOnConnected);
     improv.setCustomConnectWiFi(improvConnectWifi);
 
+    // The motors come up with all coils on. Switch them off now, not after the startup delay
+    // and the wait for Wi-Fi (20 s when the network is down): see releaseCoils().
+    display.releaseCoils();
+
 #ifdef STARTUP_DELAY
     // Settle delay, kept Improv-responsive (this is the flasher's probe window)
     {

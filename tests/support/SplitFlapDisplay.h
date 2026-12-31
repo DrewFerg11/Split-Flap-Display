@@ -14,9 +14,14 @@ struct SplitFlapModule
 class SplitFlapDisplay {
   public:
     explicit SplitFlapDisplay(JsonSettings &) {}
-    int writeCalls = 0, initCalls = 0, homeCalls = 0, numModules = 8, wire1Count = 0;
+    int writeCalls = 0, initCalls = 0, homeCalls = 0, numModules = 8, wire1Count = 0, releaseCalls = 0;
     std::string lastMessage, row1, row2;
     std::function<void()> duringMove;
+    void releaseCoils() {
+        ++releaseCalls;
+        initCallsAtRelease = initCalls;
+    }
+    int initCallsAtRelease = -1;
     void init() { ++initCalls; }
     void homeToString(String) { ++homeCalls; }
     void setMqtt(SplitFlapMqtt *) {}
