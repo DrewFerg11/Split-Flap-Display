@@ -170,8 +170,8 @@
                 <p><strong>Date Tokens:</strong></p>
                 <ul class='list-disc list-inside pl-2'>
                     <li><code>{dd}</code> – Day of month (01–31)</li>
-                    <li><code>{d}</code> – Day of month (1–31, no leading 0)</li>
                     <li><code>{mmm}</code> – Abbreviated month name (e.g. Apr)</li>
+                    <li><code>{mmmm}</code> – Full month name (e.g. April)</li>
                     <li><code>{mm}</code> – Month as number (01–12)</li>
                     <li><code>{yy}</code> – Two-digit year (e.g. 24)</li>
                     <li><code>{yyyy}</code> – Full year (e.g. 2024)</li>
@@ -184,12 +184,12 @@
                 <ul class='list-disc list-inside pl-2'>
                     <li><code>{HH}</code> – Hour (00–23)</li>
                     <li><code>{hh}</code> – Hour (01–12)</li>
-                    <li><code>{mm}</code> – Minutes (00–59)</li>
-                    <li><code>{ss}</code> – Seconds divided by 10 (0–5)</li>
-                    <li><code>{AM}</code> – AM/PM (uppercase)</li>
+                    <li><code>{MM}</code> – Minutes (00–59)</li>
+                    <li><code>{SS}</code> – Seconds (00–59)</li>
+                    <li><code>{AMPM}</code> – AM or PM</li>
                 </ul>
                 <p class='mt-2 text-xs italic text-gray-400'>
-                    Tokens are case-sensitive. You can mix with literal text,
+                    Tokens are case-sensitive: <code>{mm}</code> is the month, <code>{MM}</code> the minutes. You can mix with literal text,
                     like <code>{ddd}{dd}-{mm}</code> → “Mon08-04”.
                     You can also mix date and time tokens but you have to select the corresponding mode from the dropdown.
                 </p>
@@ -216,7 +216,7 @@
                         class="w-full p-3 mt-2 text-lg border border-gray-600 rounded-md text-center bg-neutral-700 text-gray-100"
                         type="text"
                         x-model="settings.timeFormat"
-                        placeholder="e.g. {HH}:{mm}"
+                        placeholder="e.g. {HH}:{MM}"
                     />
                 </div>
             </div>
