@@ -48,7 +48,8 @@ class AsyncWebServer {
     void addHandler(AsyncCallbackJsonWebHandler *handler) { jsonHandlers.emplace_back(handler); }
     std::function<void(AsyncWebServerRequest *, ArMiddlewareNext)> middleware;
     void addMiddleware(std::function<void(AsyncWebServerRequest *, ArMiddlewareNext)> fn) { middleware = fn; }
-    template <typename... Args> void serveStatic(Args...) {}
+    std::vector<std::string> staticPaths;
+    template <typename... Args> void serveStatic(const char *path, Args...) { staticPaths.push_back(path); }
     void begin() {}
     AsyncWebServerRequest
     request(const char *path, const char *payload, int method = HTTP_POST, const char *adminPassword = nullptr) {

@@ -50,6 +50,32 @@ TEST_F(WebCommandTest, InvalidModesWordsAndShortDelaysAreRejected) {
         EXPECT_EQ(response.status, 400) << json;
     }
 }
+// The state `pio run -t upload` without `uploadfs` leaves behind. The API used to be skipped
+// along with the pages, so the display had no web server at all.
+TEST_F(WebCommandTest, WithoutTheFilesystemTheApiStillWorksAndThePagesSayWhatToDo) {
+    LittleFS.mounted = false;
+    configuredTimezone = "";
+    web = std::make_unique<SplitFlapWebServer>(settings);
+    web->init();
+    EXPECT_EQ(configuredTimezone, "UTC0"); // and the time sync has been started
+    web->startWebServer();
+
+    EXPECT_EQ(request("/settings", "", HTTP_GET).status, 200);
+    EXPECT_EQ(request("/text", R"({"mode":"single","words":["HELLO"]})").status, 200);
+    EXPECT_STREQ(web->getInputString().c_str(), "HELLO");
+    for (const char *page : {"/index.html", "/settings.html"}) {
+        auto shown = request(page, "", HTTP_GET);
+        EXPECT_EQ(shown.status, 200) << page;
+        EXPECT_NE(std::string(shown.body.c_str()).find("Update Firmware Only"), std::string::npos) << page;
+    }
+}
+TEST_F(WebCommandTest, InstalledPagesAreServedAndNotReplaced) {
+    LittleFS.files = {{"/index.html.gz", ""}, {"/index.js.gz", ""}, {"/timezones.json", "{}"}};
+    web = std::make_unique<SplitFlapWebServer>(settings);
+    web->startWebServer();
+    EXPECT_EQ(AsyncWebServer::active->staticPaths, (std::vector<std::string>{"/index.html", "/index.js"}));
+    EXPECT_EQ(request("/index.html", "", HTTP_GET).status, 404); // no route of ours: the files answer
+}
 TEST_F(WebCommandTest, CommonUppercaseEscapesAreDecoded) {
     ASSERT_EQ(request("/text", R"({"mode":"single","words":["A%2FB%20%26%21"]})").status, 200);
     EXPECT_STREQ(web->getInputString().c_str(), "A/B &!");
