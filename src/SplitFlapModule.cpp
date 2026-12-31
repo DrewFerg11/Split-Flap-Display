@@ -26,6 +26,10 @@ const char SplitFlapModule::ExtendedChars[48] = {
 
 bool hasErrored = false;
 
+// All four coils off, and the sensor pin left as an input. A PCF8575 powers up with every
+// pin high instead, which turns all four coils on.
+static const uint16_t IDLE_STATE = 0b1111111111100001;
+
 // Sensor polling, in steps. Reads cost bus time, so only read often where an edge matters.
 static const int POLL_NEAR = 2;       // homing, or close to where the magnet should be
 static const int POLL_FAR = 8;        // elsewhere: enough to notice a drum that slipped
@@ -117,10 +121,9 @@ void SplitFlapModule::applyCalibration(const ModuleCalibration &newCalibration) 
 void SplitFlapModule::init() {
     computeCharPositions();
 
-    uint16_t initState = 0b1111111111100001; // Pin 15 (17) as INPUT, Pins 1-4 as OUTPUT
-    writeIO(initState);
+    writeIO(IDLE_STATE); // Pin 15 (17) as INPUT, Pins 1-4 as OUTPUT
 
-    stop();                                  // Write all motor coil inputs LOW
+    stop();              // Write all motor coil inputs LOW
 
     int initDelay = 100;
 
@@ -148,8 +151,16 @@ int SplitFlapModule::getCharPosition(char inputChar) {
 }
 
 void SplitFlapModule::stop() {
-    uint16_t stepState = 0b1111111111100001;
-    writeIO(stepState);
+    writeIO(IDLE_STATE);
+}
+
+// One attempt and no error message: this runs before the bus scan, which reports a module
+// that doesn't answer.
+void SplitFlapModule::releaseCoils(TwoWire *bus, uint8_t address) {
+    bus->beginTransmission(address);
+    bus->write(IDLE_STATE & 0xFF);
+    bus->write((IDLE_STATE >> 8) & 0xFF);
+    bus->endTransmission();
 }
 
 void SplitFlapModule::start() {

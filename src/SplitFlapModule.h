@@ -26,6 +26,8 @@ class SplitFlapModule {
     );
 
     void init();
+    // Switches off the motor of the module at `address` without setting the module up
+    static void releaseCoils(TwoWire *bus, uint8_t address);
 
     void step(bool updatePosition = true);                   // step motor
     void stop();                                             // write all motor input pins to low

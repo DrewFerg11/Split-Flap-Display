@@ -104,6 +104,18 @@ TEST_F(SketchBehaviorTest, ConnectedStartupInitializesAndHomesDisplayAndMqtt) {
     EXPECT_EQ(display.homeCalls, 1);
     EXPECT_EQ(splitflapMqtt.setupCalls, 1);
 }
+// The wait for Wi-Fi takes 20 s when the network is down. The motors must not spend it with
+// all coils on (#52).
+TEST_F(SketchBehaviorTest, CoilsAreReleasedBeforeTheWaitForWifi) {
+    static int releasedBeforeConnect;
+    releasedBeforeConnect = -1;
+    webServer.duringConnect = [] { releasedBeforeConnect = display.releaseCalls; };
+    setup();
+    EXPECT_EQ(releasedBeforeConnect, 1);
+    EXPECT_EQ(display.releaseCalls, 1);
+    EXPECT_EQ(display.initCallsAtRelease, 0);
+    EXPECT_EQ(display.initCalls, 1);
+}
 TEST_F(SketchBehaviorTest, FailedWifiStartupFallsBackToAccessPointWithoutMqtt) {
     webServer.connectSucceeds = false;
     setup();

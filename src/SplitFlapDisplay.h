@@ -19,6 +19,9 @@ class SplitFlapDisplay {
   public:
     SplitFlapDisplay(JsonSettings &settings);
 
+    // Switches every motor off. Call first thing after power-on, before anything slow: the
+    // motors come up with all coils on (#52). init() still has to follow.
+    void releaseCoils();
     void init();
     void writeString(
         String inputString, float speed = MAX_RPM,
@@ -83,6 +86,8 @@ class SplitFlapDisplay {
     static void stopMotors(SplitFlapModule *mods, int count);
     static void startMotors(SplitFlapModule *mods, int count);
     void requestHomingAll();
+    void loadBusSettings(); // addresses, offsets and pins
+    void beginBuses();      // once, whoever asks first
     void configI2cModules();
 #ifdef ENABLE_DUAL_I2C
     bool anyWire1ModuleAnswers();
@@ -105,6 +110,7 @@ class SplitFlapDisplay {
     int SCLPin;
 
     int wire1Count = 0; // Always declared; 0 when dual I2C disabled
+    bool busesStarted = false;
 
 #ifdef ENABLE_DUAL_I2C
     // Wire1 (Bus 2)
@@ -112,6 +118,7 @@ class SplitFlapDisplay {
     int wire1Offsets[MAX_MODULES];
     int SDA2Pin;
     int SCL2Pin;
+    bool wire1Ok = false;
 #endif
 
     float maxVel;       // Max Velocity In RPM

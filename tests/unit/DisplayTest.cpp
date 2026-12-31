@@ -63,6 +63,45 @@ TEST_F(DisplayTest, MotionClampsTargetsWrapsAndReleasesCoils) {
     ASSERT_FALSE(bus.writes.empty());
     EXPECT_EQ(bus.writes.back().bytes, (std::vector<uint8_t>{0xe1, 0xff}));
 }
+// A PCF8575 powers up with every pin high: all four coils of every motor on (#52).
+TEST_F(DisplayTest, ReleaseCoilsSwitchesEveryMotorOffBeforeTheDisplayIsSetUp) {
+    SplitFlapDisplay display(settings);
+    display.releaseCoils();
+    ASSERT_EQ(Wire.writes.size(), 4u);
+    for (size_t i = 0; i < Wire.writes.size(); i++) {
+        EXPECT_EQ(Wire.writes[i].address, 32 + i);
+        EXPECT_EQ(Wire.writes[i].bytes, (std::vector<uint8_t>{0xE1, 0xFF})); // coils off, sensor pin an input
+    }
+#ifdef ENABLE_DUAL_I2C
+    ASSERT_EQ(Wire1.writes.size(), 3u);
+    for (size_t i = 0; i < Wire1.writes.size(); i++) {
+        EXPECT_EQ(Wire1.writes[i].address, 32 + i);
+        EXPECT_EQ(Wire1.writes[i].bytes, (std::vector<uint8_t>{0xE1, 0xFF}));
+    }
+#endif
+    EXPECT_GE(backgroundCalls, display.getNumModules()); // the web flasher is kept answered
+
+    // Setting the display up afterwards starts neither bus a second time
+    display.init();
+    EXPECT_EQ(Wire.begins, 1);
+#ifdef ENABLE_DUAL_I2C
+    EXPECT_EQ(Wire1.begins, 1);
+    EXPECT_EQ(display.getNumModules(), 7);
+#else
+    EXPECT_EQ(display.getNumModules(), 4);
+#endif
+    Wire.writes.clear();
+    display.writeString("AB", 15, false);
+    EXPECT_FALSE(Wire.writes.empty());
+}
+TEST_F(DisplayTest, ReleaseCoilsTriesAModuleThatDoesNotAnswerOnlyOnce) {
+    Wire.error = 2;
+    Wire1.error = 2;
+    SplitFlapDisplay display(settings);
+    display.releaseCoils();
+    EXPECT_EQ(Wire.writes.size(), 4u);
+    EXPECT_EQ(display.getModule(0).getStats().i2cErrors, 0u);
+}
 TEST_F(DisplayTest, StoredCalibrationIsLoadedAtStartup) {
     ModuleCalibration stored;
     stored.enabled = false;
