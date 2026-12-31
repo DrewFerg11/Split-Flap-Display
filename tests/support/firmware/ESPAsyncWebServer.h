@@ -50,11 +50,15 @@ class AsyncWebServer {
     void addMiddleware(std::function<void(AsyncWebServerRequest *, ArMiddlewareNext)> fn) { middleware = fn; }
     template <typename... Args> void serveStatic(Args...) {}
     void begin() {}
+    std::map<std::string, AsyncWebHeader> browserHeaders; // sent with every request, e.g. Origin
+    String hostName = "clock.local";
     AsyncWebServerRequest
     request(const char *path, const char *payload, int method = HTTP_POST, const char *adminPassword = nullptr) {
         AsyncWebServerRequest req;
         req.path = path;
         req.verb = method;
+        req.headers = browserHeaders;
+        if (! hostName.isEmpty()) req.headers["Host"] = {hostName};
         if (adminPassword) req.headers["X-Admin-Password"] = {adminPassword};
         auto handle = [&] { this->handle(req, path, payload, method); };
         middleware ? middleware(&req, handle) : handle();
