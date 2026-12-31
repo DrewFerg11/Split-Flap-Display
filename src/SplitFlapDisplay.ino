@@ -26,7 +26,7 @@ JsonSettings settings = JsonSettings("config", {
     {"adminPass", JsonSetting("")},
     {"timezone", JsonSetting("UTC0")},
     {"dateFormat", JsonSetting("{dd}-{mm}-{yy}")},
-    {"timeFormat", JsonSetting("{HH}:{mm}")},
+    {"timeFormat", JsonSetting("{HH}:{MM}")},
     // Wifi Settings
     {"ssid", JsonSetting("")},
     {"password", JsonSetting("")},
@@ -207,6 +207,13 @@ void setup() {
         improv.setDeviceInfo(improvChipFamily, "Split Flap Display", FIRMWARE_VERSION, improvDeviceName.c_str());
     }
 
+    // The default time format used to be "{HH}:{mm}", which shows hour:month (#53). Most
+    // displays have it saved, because the settings page saves every field. Any other format
+    // is someone's choice and is left alone.
+    if (settings.getString("timeFormat") == "{HH}:{mm}") {
+        settings.putString("timeFormat", "{HH}:{MM}");
+    }
+
     Serial.println("=== Split Flap Display ===");
     Serial.printf("Firmware: %s (%s)\n", FIRMWARE_VERSION, FIRMWARE_BUILD_SOURCE);
     Serial.printf("Chip: %s rev %d\n", ESP.getChipModel(), ESP.getChipRevision());
@@ -346,7 +353,8 @@ void timeMode() {
     if (millis() - webServer.getLastCheckDateTime() > webServer.getDateCheckInterval()) {
         webServer.setLastCheckDateTime(millis());
 
-        String userFormat = settings.getString("timeFormat").length() > 0 ? settings.getString("timeFormat") : "HH:mm";
+        String userFormat =
+            settings.getString("timeFormat").length() > 0 ? settings.getString("timeFormat") : "{HH}:{MM}";
         String result = renderTime(convertToStrftime(userFormat));
 
         if (result != webServer.getWrittenString()) {
@@ -526,6 +534,7 @@ String convertToStrftime(String userFormat) {
         {"{HH}", "%H"},   // Hours (24-hour clock, 00–23)
         {"{hh}", "%I"},   // Hours (12-hour clock, 01–12)
         {"{MM}", "%M"},   // Minutes (00–59)
+        {"{SS}", "%S"},   // Seconds (00–59)
         {"{AMPM}", "%p"}, // AM or PM
     };
 

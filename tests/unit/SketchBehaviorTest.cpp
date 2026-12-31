@@ -42,6 +42,38 @@ TEST_F(SketchBehaviorTest, ClockUsesConfiguredFormatAndDoesNotRewriteUnchangedOu
     timeMode();
     EXPECT_EQ(display.writeCalls, 1);
 }
+static std::string clockText(const char *format) {
+    char text[16];
+    time_t epoch = fakeEpoch;
+    strftime(text, sizeof(text), format, localtime(&epoch));
+    return text;
+}
+// The default was "{HH}:{mm}": hour, then month (#53).
+TEST_F(SketchBehaviorTest, DefaultClockFormatShowsMinutesNotTheMonth) {
+    ASSERT_NE(clockText("%H:%M"), clockText("%H:%m")); // or the test could not tell
+    fakeMillis = 1000;
+    timeMode();
+    EXPECT_EQ(display.lastMessage, clockText("%H:%M"));
+}
+TEST_F(SketchBehaviorTest, EmptyClockFormatShowsHoursAndMinutes) {
+    settings.strings["timeFormat"] = "";
+    fakeMillis = 1000;
+    timeMode();
+    EXPECT_EQ(display.lastMessage, clockText("%H:%M"));
+}
+TEST_F(SketchBehaviorTest, SecondsHaveAToken) {
+    EXPECT_STREQ(convertToStrftime("{HH}:{MM}:{SS}").c_str(), "%H:%M:%S");
+}
+TEST_F(SketchBehaviorTest, StartupCorrectsTheOldSavedDefaultAndNothingElse) {
+    settings.strings["timeFormat"] = "{HH}:{mm}";
+    setup();
+    EXPECT_EQ(settings.strings["timeFormat"], "{HH}:{MM}");
+    for (const char *chosen : {"{hh}:{mm}", "{mm}/{dd} {HH}", ""}) {
+        settings.strings["timeFormat"] = chosen;
+        setup();
+        EXPECT_EQ(settings.strings["timeFormat"], chosen);
+    }
+}
 TEST_F(SketchBehaviorTest, SingleInputSuppressesRepeatedWritesButServicesMaintenance) {
     webServer.mode = 0;
     webServer.input = "HELLO";

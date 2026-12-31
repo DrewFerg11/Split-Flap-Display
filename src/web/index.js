@@ -77,8 +77,8 @@ document.addEventListener("alpine:init", () => {
         },
         settings: {
             mode: 2,
-            dateFormat: "ddd dd/MM",
-            timeFormat: "HH:mm",
+            dateFormat: "{dd}-{mm}-{yy}",
+            timeFormat: "{HH}:{MM}",
         },
         unlock: { show: false, password: "", wrong: false, done: null },
         unlockDialog: UNLOCK_DIALOG,
