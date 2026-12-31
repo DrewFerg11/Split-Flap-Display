@@ -1,7 +1,5 @@
 import { defineConfig } from "vite";
-import { minify } from "html-minifier-terser";
 import tailwindcss from "@tailwindcss/vite";
-import jsonminify from "jsonminify";
 import fs from "fs";
 import path from "path";
 
@@ -21,42 +19,32 @@ export default defineConfig({
     plugins: [
         tailwindcss(),
         {
-            name: "minify-copy-html-json",
+            // Vite builds index.js and index.css. The pages are copied as written, because they
+            // name those two files directly, and the JSON loses its whitespace. Nothing else is
+            // minified: the display serves every file gzipped (build/scripts/gzip_littlefs.py).
+            name: "copy-html-json",
             closeBundle() {
                 const srcDir = path.resolve(__dirname, "src/web");
                 const destDir = path.resolve(__dirname, "build/web");
+                fs.mkdirSync(destDir, { recursive: true });
 
-                fs.readdirSync(srcDir).forEach((file) => {
-                    const transform = async (file, callback) => {
-                        const filePath = path.join(srcDir, file);
-                        const destPath = path.join(destDir, file);
-
-                        const content = fs.readFileSync(filePath, "utf8");
-                        const modifiedContent = await callback(content);
-
-                        fs.mkdirSync(path.dirname(destPath), {
-                            recursive: true,
-                        });
-                        fs.writeFileSync(destPath, modifiedContent, "utf8");
-                    };
-
+                for (const file of fs.readdirSync(srcDir)) {
+                    const content = fs.readFileSync(
+                        path.join(srcDir, file),
+                        "utf8",
+                    );
+                    const destPath = path.join(destDir, file);
                     if (file.endsWith(".json")) {
-                        transform(file, jsonminify);
-                    }
-
-                    if (file.endsWith(".html")) {
-                        transform(
-                            file,
-                            async (content) =>
-                                await minify(content, {
-                                    collapseWhitespace: true,
-                                    removeComments: true,
-                                    minifyCSS: true,
-                                    minifyJS: true,
-                                }),
+                        fs.writeFileSync(
+                            destPath,
+                            JSON.stringify(JSON.parse(content)),
+                            "utf8",
                         );
                     }
-                });
+                    if (file.endsWith(".html")) {
+                        fs.writeFileSync(destPath, content, "utf8");
+                    }
+                }
             },
         },
     ],

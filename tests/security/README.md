@@ -29,3 +29,11 @@ GitHub's private Dependabot inventory was inaccessible during this review becaus
 the cloud network policy blocked `api.github.com`. The table covers the complete
 local npm audit inventory, rather than claiming exact correspondence with private
 alert numbers or dismissal status.
+
+## December 2026: Vite, Terser and the HTML minifier
+
+- **Vite 6.4.6** fixes [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) (a development server reachable from the network can be made to run code). The checked-in build never starts a development server, so the display's files were not affected.
+- **Terser 5.51.4** fixes [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44). It is only present as an optional part of Vite and isn't used by this build.
+- **`html-minifier-terser` is removed.** Eight advisories cover every released version and none has a fix. They concern minifying HTML that someone else wrote; this build only ever gave it the project's own two pages. The pages are now copied as written and gzipped as before, which costs about 1.7 KB on the wire across both. `jsonminify` went with it: `JSON.parse`/`JSON.stringify` does the same job.
+
+`index.js`, `index.css` and `timezones.json` come out byte-for-byte as before. `npm audit` reports zero findings.
