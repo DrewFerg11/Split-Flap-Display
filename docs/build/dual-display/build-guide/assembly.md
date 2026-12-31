@@ -195,7 +195,7 @@ The next steps depend on which power option you chose. Skip to the section that 
 === "Option A — Integrated PSU"
 
     !!! warning "Mains voltage"
-        These steps involve 120V AC wiring. If you're not comfortable working with mains voltage, get help from someone who is.
+        These steps involve AC mains wiring (120V or 240V). If you're not comfortable working with mains voltage, get help from someone who is.
 
     ### A.9. Install PSU Hardware
 
@@ -222,7 +222,7 @@ The next steps depend on which power option you chose. Skip to the section that 
 
     ### A.10. Prepare PSU Wires
 
-    Use **16 AWG** for 120V lines. Cut and terminate wires based on whether you installed the Shelly.
+    Use **16 AWG** for AC mains lines. Cut and terminate wires based on whether you installed the Shelly.
 
     === "With Shelly"
 
