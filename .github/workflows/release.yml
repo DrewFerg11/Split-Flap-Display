@@ -377,10 +377,13 @@ jobs:
           else
             LOG=$(git log "${VERSION}" --pretty=format:"%B---")
           fi
+          # A delimiter nobody can guess: with a fixed one, a commit message holding that line
+          # would end the value early and could set other outputs of this step.
+          DELIMITER="COMMITLOG_$(openssl rand -hex 16)"
           {
-            echo "log<<COMMITLOG_EOF"
+            echo "log<<$DELIMITER"
             echo "$LOG"
-            echo "COMMITLOG_EOF"
+            echo "$DELIMITER"
           } >> "$GITHUB_OUTPUT"
 
       - name: AI release summary
@@ -399,8 +402,11 @@ jobs:
 
       - name: Save AI summary
         if: always()
-        run: |
-          echo "${{ steps.ai_summary.outcome == 'success' && steps.ai_summary.outputs.response || '' }}" > ai-summary.txt
+        # The reply goes through env, never straight into the script: it is written from commit
+        # messages, so its text is not trusted, and this job can write to the repository.
+        env:
+          SUMMARY: ${{ steps.ai_summary.outcome == 'success' && steps.ai_summary.outputs.response || '' }}
+        run: printf '%s\n' "$SUMMARY" > ai-summary.txt
 
       - name: Download binaries
         uses: actions/download-artifact@v4

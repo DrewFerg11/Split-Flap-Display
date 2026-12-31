@@ -6,7 +6,10 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import runpy
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -94,6 +97,73 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertEqual(self.manifest.OTA_APP_OFFSETS, APP_SLOTS)
         web = [int(row[3], 16) for row in rows if row[2] == "spiffs"]
         self.assertEqual(web, [self.manifest.WEB_OFFSET])
+
+
+def workflow_steps(name):
+    """Each step of a workflow as {"name", "run", "text"}, without needing a YAML library."""
+    lines = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8").splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(r"\s+- (name|uses|run|id):", line)]
+    steps = []
+    for start, end in zip(starts, starts[1:] + [len(lines)]):
+        block = lines[start:end]
+        step = {"name": "", "run": "", "text": "\n".join(block)}
+        for i, line in enumerate(block):
+            named = re.match(r"\s+(?:- )?name: (.*)", line)
+            if named and not step["name"]:
+                step["name"] = named.group(1)
+            run = re.match(r"(\s+)(- )?run: (.*)", line)
+            if not run:
+                continue
+            indent = len(run.group(1)) + len(run.group(2) or "")
+            if run.group(3).strip() not in ("|", ">", "|-", ">-"):
+                step["run"] = run.group(3)
+                continue
+            body = []
+            for following in block[i + 1 :]:
+                if following.strip() and len(following) - len(following.lstrip()) <= indent:
+                    break
+                body.append(following)
+            step["run"] = "\n".join(body)
+        steps.append(step)
+    return steps
+
+
+class ReleaseWorkflowTest(unittest.TestCase):
+    """The release job can write to the repository, and part of what it handles is text other
+    people wrote: commit messages, and a summary a model wrote from them."""
+
+    def setUp(self):
+        self.steps = workflow_steps("release.yml")
+
+    def step(self, name):
+        return next(s for s in self.steps if s["name"] == name)
+
+    def test_no_script_contains_the_summary_or_the_commit_log(self):
+        for step in self.steps:
+            for value in ("steps.ai_summary", "steps.commitlog.outputs.log"):
+                self.assertNotIn(value, step["run"], step["name"])
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_a_summary_is_saved_as_text_and_never_run(self):
+        script = self.step("Save AI summary")["run"]
+        self.assertTrue(script)
+        hostile = 'Fixes "quotes", `touch backtick` and $(touch subshell)\n"; touch quoted; echo "'
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(
+                ["bash", "-e", "-c", script],
+                cwd=directory,
+                env={**os.environ, "SUMMARY": hostile},
+                check=True,
+            )
+            self.assertEqual(sorted(os.listdir(directory)), ["ai-summary.txt"])
+            saved = (Path(directory) / "ai-summary.txt").read_text(encoding="utf-8")
+        self.assertEqual(saved, hostile + "\n")
+
+    def test_the_commit_log_delimiter_cannot_be_guessed(self):
+        script = self.step("Collect commit log since previous tag")["run"]
+        self.assertNotIn("log<<COMMITLOG_EOF", script)
+        self.assertRegex(script, r'DELIMITER="COMMITLOG_\$\(openssl rand -hex 16\)"')
+        self.assertIn('echo "log<<$DELIMITER"', script)
 
 
 class BuildEnvironment:
