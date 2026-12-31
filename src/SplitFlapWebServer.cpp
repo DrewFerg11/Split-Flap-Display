@@ -456,6 +456,7 @@ void SplitFlapWebServer::startWebServer() {
             "stepsPerRot",
             "maxVel"
         };
+        bool timezoneChanged = changed("timezone");
         if (std::any_of(std::begin(hardwareKeys), std::end(hardwareKeys), changed)) {
             rebootRequired = true;
             response["message"] = "Hardware settings changed. Rebooting to apply...";
@@ -485,6 +486,9 @@ void SplitFlapWebServer::startWebServer() {
             response["errors"]["message"] = settings.getLastValidationError();
             return request->send(400, "application/json", response.as<String>());
         }
+
+        // Only read at startup before, so a new timezone did nothing until a restart
+        if (timezoneChanged) setTimezone();
 
         response["type"] = "success";
         response["persistent"] = reconnect;
