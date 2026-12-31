@@ -50,6 +50,21 @@ TEST_F(WebCommandTest, InvalidModesWordsAndShortDelaysAreRejected) {
         EXPECT_EQ(response.status, 400) << json;
     }
 }
+TEST_F(WebCommandTest, ANewTimezoneAppliesWithoutARestart) {
+    LittleFS.files["/timezones.json"] = R"({"Zone A":"AAA1","Zone B":"BBB2"})";
+    EXPECT_EQ(request("/settings", R"({"name":"New"})").status, 200);
+    EXPECT_EQ(configuredTimezone, ""); // untouched by a save that doesn't change it
+    EXPECT_EQ(request("/settings", R"({"timezone":"Zone B"})").status, 200);
+    EXPECT_EQ(configuredTimezone, "BBB2");
+    EXPECT_FALSE(web->getAttemptReconnect());
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 0);
+    configuredTimezone = "";
+    EXPECT_EQ(request("/settings", R"({"timezone":"Zone B"})").status, 200); // saved again, unchanged
+    EXPECT_EQ(configuredTimezone, "");
+    EXPECT_EQ(request("/settings", R"({"timezone":"Zone A","wireOffsets":"bad"})").status, 400);
+    EXPECT_EQ(configuredTimezone, "");                                       // nothing was saved, so nothing changes
+}
 TEST_F(WebCommandTest, CommonUppercaseEscapesAreDecoded) {
     ASSERT_EQ(request("/text", R"({"mode":"single","words":["A%2FB%20%26%21"]})").status, 200);
     EXPECT_STREQ(web->getInputString().c_str(), "A/B &!");
