@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #define AP_SSID "Split Flap Display"
+#define FALLBACK_MDNS "splitflap" // the default name, for when the saved one can't be used
 
 #ifndef WIFI_SSID
 #define WIFI_SSID ""
@@ -324,15 +325,21 @@ void SplitFlapWebServer::endMDNS() {
     Serial.println("mDNS responder stopped");
 }
 
+// Never waits or gives up the boot here: this runs before the web server starts, so a name
+// mDNS refuses (an empty one, saved before names were checked) used to leave the display
+// unreachable until it was erased over USB.
 void SplitFlapWebServer::startMDNS() {
-    if (! MDNS.begin(settings.getString("mdns").c_str())) {
-        Serial.println("Error setting up MDNS responder!");
-        while (1) {
-            delay(1000);
+    String name = settings.getString("mdns");
+    if (! MDNS.begin(name.c_str())) {
+        Serial.println("[WARN] mDNS can't use the name \"" + name + "\": trying " FALLBACK_MDNS);
+        name = FALLBACK_MDNS;
+        if (! MDNS.begin(name.c_str())) {
+            Serial.println("[ERROR] mDNS did not start: use the IP address");
+            return;
         }
     }
 
-    Serial.println("mDNS: http://" + settings.getString("mdns") + ".local");
+    Serial.println("mDNS: http://" + name + ".local");
 }
 
 static void sendError(AsyncWebServerRequest *request, int status, const String &message) {

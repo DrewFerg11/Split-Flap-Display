@@ -275,6 +275,22 @@ bool JsonSettings::validateCrossFields(const JsonDocument &doc) {
         }
     }
 
+    // The display's name on the network (<name>.local), also part of its MQTT topics. One label
+    // of a host name, plus "_" because names saved before this check may have it.
+    if (doc.as<JsonObjectConst>().containsKey("mdns")) {
+        const char *mdns = doc["mdns"].as<const char *>();
+        size_t length = mdns ? strlen(mdns) : 0;
+        bool valid = length >= 1 && length <= 63 && mdns[0] != '-' && mdns[length - 1] != '-';
+        for (size_t i = 0; valid && i < length; i++) {
+            valid = isalnum((unsigned char) mdns[i]) || mdns[i] == '-' || mdns[i] == '_';
+        }
+        if (! valid) {
+            lastValidationError = "Use 1 to 63 letters, digits and hyphens, without spaces or dots";
+            lastValidationKey = "mdns";
+            return false;
+        }
+    }
+
     bool hasWireAddrs = doc["wireAddresses"].is<String>();
     bool hasWireOffsets = doc["wireOffsets"].is<String>();
     bool hasWire1Addrs = doc["wire1Addresses"].is<String>();
