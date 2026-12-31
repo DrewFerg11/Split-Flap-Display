@@ -17,7 +17,7 @@ Required for all builds regardless of power or board option.
 | 40×60mm Perfboard | 1 | Controller board | [Amazon](https://a.co/d/0fF1662l) |
 | 3 Pin 0.3" Pitch PCB Mount Screw Terminal | 2 | | [Amazon](https://a.co/d/0hYWviKW) |
 | 2 Pin 0.1" Pitch PCB Mount Screw Terminal | 2 | | [Amazon](https://a.co/d/02ZxuIoB) |
-| 16 AWG Wire | — | Red and black for 120V wiring | [Amazon](https://a.co/d/0dnlzv3A) |
+| 16 AWG Wire | — | Red and black for AC mains wiring | [Amazon](https://a.co/d/0dnlzv3A) |
 | 18 AWG Wire | — | Red and black for 5V wiring | [Amazon](https://a.co/d/07qlweqJ) |
 | 24 AWG Wire | — | White and yellow for I²C wiring | [Amazon](https://a.co/d/01tevNzU) |
 | M3 × 350mm Fully Threaded Rod | 8 | 4 per row | [Amazon](https://a.co/d/03wEigg8) |
@@ -65,8 +65,8 @@ Choose one option. See [Power](power.md) for details on each.
     | Main Power Switch | 1 | | | [Amazon](https://a.co/d/03vKCmQP) |
     | 16 AWG 6ft Computer Power Cord | 1 | | | [Amazon](https://a.co/d/0bsVQSLV) |
     | 16 AWG Wire Ferrule Terminals | 6 | ✅ | 5V terminals | [Amazon](https://a.co/d/08AVfBJG) |
-    | 4.8mm 16 AWG Female Spade Connector | 3 | | 120V terminals | [Amazon](https://a.co/d/0gb0nYzu) |
-    | M4 16 AWG Ring Connector | 5 | | 3× 120V terminals, 2× 5V terminals | [Amazon](https://a.co/d/0dwV33gi) |
+    | 4.8mm 16 AWG Female Spade Connector | 3 | | AC mains terminals | [Amazon](https://a.co/d/0gb0nYzu) |
+    | M4 16 AWG Ring Connector | 5 | | 3× AC mains terminals, 2× 5V terminals | [Amazon](https://a.co/d/0dwV33gi) |
     | M3 × 35mm Countersunk Machine Screws | 2 | | | [Amazon](https://a.co/d/07yLTH74) |
     | M3 × 30mm Countersunk Machine Screws | 2 | | | [Amazon](https://a.co/d/0dZ8LeA2) |
     | M3 × 12mm Countersink Machine Screws | 2 | | | [Amazon](https://a.co/d/0gWgyT27) |

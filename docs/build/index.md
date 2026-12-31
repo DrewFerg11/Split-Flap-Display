@@ -47,7 +47,7 @@ There are two build options for this project:
 | Original (rounded) enclosure | ✅ | ❌ |
 | Square enclosure | ✅[^2] | ✅ |
 | Supports 37 flaps | ✅ | ✅ |
-| Supports 48 flaps | ✅ | ❌ |
+| Supports 48 flaps | ✅[^2] | ❌ |
 | Enhanced flap accuracy[^3] | ✅ | ✅ |
 | DIY PCB option | ✅ | ✅ |
 | Purchased PCB option | ✅ | ✅ |

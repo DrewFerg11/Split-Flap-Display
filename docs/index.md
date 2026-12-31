@@ -5,9 +5,9 @@
 [![Format](https://github.com/DrewFerg11/Split-Flap-Display/actions/workflows/ci-format.yml/badge.svg?branch=main)](https://github.com/DrewFerg11/Split-Flap-Display/actions/workflows/ci-format.yml)
 [![GitHub stars](https://img.shields.io/github/stars/DrewFerg11/Split-Flap-Display?style=flat&logo=github)](https://github.com/DrewFerg11/Split-Flap-Display/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/DrewFerg11/Split-Flap-Display?style=flat)](https://github.com/DrewFerg11/Split-Flap-Display/issues)
-[![Discord](https://dcbadge.limes.pink/api/server/https://discord.gg/RCvks4XXXH?style=flat)](https://discord.gg/RCvks4XXXH)
+[![Discord](https://dcbadge.limes.pink/api/server/RCvks4XXXH?style=flat)](https://discord.gg/RCvks4XXXH)
 
-A fully 3D-printed, modular split-flap display with an ESP32-based web interface. This project builds on the original hardware design by [Morgan Manly](https://github.com/ManlyMorgan/Split-Flap-Display) with extended firmware, an improved custom PCB, and support for a **16-module dual I²C configuration**.
+A fully 3D-printed, modular split-flap display with an ESP32-based web interface. This project is forked from [jhoff/Split-Flap-Display](https://github.com/jhoff/Split-Flap-Display), which builds on the original hardware design by [Morgan Manly](https://github.com/ManlyMorgan/Split-Flap-Display). It adds extended firmware, an improved custom PCB, and support for a **16-module dual I²C configuration**.
 
 <figure markdown>
   ![Split-flap display](assets/display/sfd-main.jpg)

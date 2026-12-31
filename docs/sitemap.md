@@ -11,6 +11,7 @@ Every page in this documentation at a glance.
 - [I²C Reference](i2c.md)
 - [Resources](resources.md)
 - [Disclaimer](disclaimer.md)
+- [Site Map](sitemap.md)
 
 ---
 
