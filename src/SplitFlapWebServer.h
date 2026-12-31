@@ -42,12 +42,27 @@ class SplitFlapWebServer {
     int getMode();
 
     // Mode 0 - Single String
-    String getInputString() const { return inputString; }
-    String getWrittenString() const { return writtenString; }
-    void setWrittenString(String input) { writtenString = input; }
+    // The texts below are set by the web server's task while the main loop reads them. Every
+    // access copies under textLock: a String being reassigned frees the memory a concurrent
+    // copy is still reading from.
+    String getInputString() const {
+        std::lock_guard<std::mutex> guard(textLock);
+        return inputString;
+    }
+    String getWrittenString() const {
+        std::lock_guard<std::mutex> guard(textLock);
+        return writtenString;
+    }
+    void setWrittenString(String input) {
+        std::lock_guard<std::mutex> guard(textLock);
+        writtenString = input;
+    }
 
     // Mode 1, Multi Input
-    String getMultiInputString() const { return multiInputString; }
+    String getMultiInputString() const {
+        std::lock_guard<std::mutex> guard(textLock);
+        return multiInputString;
+    }
     int getMultiWordDelay() const { return multiWordDelay; }
     unsigned long getLastSwitchMultiTime() { return lastSwitchMultiTime; }
     void setLastSwitchMultiTime(unsigned long input) { lastSwitchMultiTime = input; }
@@ -70,14 +85,14 @@ class SplitFlapWebServer {
     // Both rows of one message. The web server's task sets them while the main loop reads, so
     // reading them one at a time could pair a new row 1 with the old row 2.
     void getDualRows(String &row1, String &row2) {
-        std::lock_guard<std::mutex> guard(dualRowsLock);
+        std::lock_guard<std::mutex> guard(textLock);
         row1 = dualRow1String;
         row2 = dualRow2String;
     }
     // The word list and which pair to show, moving on to the next pair. All under the lock, so a
     // new list can't be paired with the old one's length or position.
     void takeDualWords(String &words, int &index, int &count) {
-        std::lock_guard<std::mutex> guard(dualRowsLock);
+        std::lock_guard<std::mutex> guard(textLock);
         words = multiInputString;
         index = multiWordCurrentIndex;
         count = numMultiWords;
@@ -102,8 +117,6 @@ class SplitFlapWebServer {
     void sendCalibration(AsyncWebServerRequest *request);
 
     String decodeURIComponent(String encodedString);
-    void setInputString(String input) { inputString = input; }
-    void setMultiInputString(String input) { multiInputString = input; }
 
     void setMode(int targetMode);
     void retryWifi(unsigned long interval);
@@ -119,13 +132,13 @@ class SplitFlapWebServer {
     unsigned long lastSwitchMultiTime;
     int multiWordDelay;
     int multiWordCurrentIndex;
-    String multiInputString; // latest multi input from user
+    String multiInputString;     // latest multi input from user
 
-    String inputString;      // latest single input from user
-    String writtenString;    // string for whatever is currently written to the display
-    std::mutex dualRowsLock;
-    String dualRow1String;   // row 1 text for dual single/multi modes
-    String dualRow2String;   // row 2 text for dual single/multi modes
+    String inputString;          // latest single input from user
+    String writtenString;        // string for whatever is currently written to the display
+    mutable std::mutex textLock; // guards the five Strings here and what must match them
+    String dualRow1String;       // row 1 text for dual single/multi modes
+    String dualRow2String;       // row 2 text for dual single/multi modes
 
     int accuracyCharIndex;
     int accuracyDelay;

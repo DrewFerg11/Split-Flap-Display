@@ -531,9 +531,13 @@ void SplitFlapWebServer::startWebServer() {
                 response["type"] = "error";
                 return request->send(400, "application/json", response.as<String>());
             }
-            this->setInputString(decodeURIComponent(json["words"][0].as<String>()));
+            String text = decodeURIComponent(json["words"][0].as<String>());
+            {
+                std::lock_guard<std::mutex> guard(textLock);
+                this->inputString = text;
+                this->writtenString = "";
+            }
             this->setMode(0);
-            this->writtenString = "";
 
         } else if (mode == "multiple") {
             if (! json["words"].is<JsonArray>()) {
@@ -549,11 +553,15 @@ void SplitFlapWebServer::startWebServer() {
             }
             this->setMultiDelay(delay * 1000);
             JsonArray arr = json["words"].as<JsonArray>();
-            this->setMultiInputString(buildCsv(arr));
-            this->numMultiWords = arr.size();
-            this->inputString = "";
+            String words = buildCsv(arr);
+            {
+                std::lock_guard<std::mutex> guard(textLock);
+                this->multiInputString = words;
+                this->numMultiWords = arr.size();
+                this->inputString = "";
+                this->writtenString = "";
+            }
             this->setMode(1);
-            this->writtenString = "";
 
         } else if (mode == "dual-single") {
             if (! json["row1"].is<String>() || ! json["row2"].is<String>()) {
@@ -561,14 +569,16 @@ void SplitFlapWebServer::startWebServer() {
                 response["type"] = "error";
                 return request->send(400, "application/json", response.as<String>());
             }
+            String row1 = decodeURIComponent(json["row1"].as<String>());
+            String row2 = decodeURIComponent(json["row2"].as<String>());
             {
-                std::lock_guard<std::mutex> guard(dualRowsLock);
-                this->dualRow1String = decodeURIComponent(json["row1"].as<String>());
-                this->dualRow2String = decodeURIComponent(json["row2"].as<String>());
+                std::lock_guard<std::mutex> guard(textLock);
+                this->dualRow1String = row1;
+                this->dualRow2String = row2;
+                this->inputString = "";
+                this->writtenString = "";
             }
-            this->inputString = "";
             this->setMode(7);
-            this->writtenString = "";
 
         } else if (mode == "dual-multiple") {
             if (! json["words"].is<JsonArray>()) {
@@ -586,14 +596,14 @@ void SplitFlapWebServer::startWebServer() {
             JsonArray arr = json["words"].as<JsonArray>();
             String words = buildCsv(arr);
             {
-                std::lock_guard<std::mutex> guard(dualRowsLock);
-                this->setMultiInputString(words);
+                std::lock_guard<std::mutex> guard(textLock);
+                this->multiInputString = words;
                 this->numMultiWords = arr.size();
                 this->multiWordCurrentIndex = 0;
+                this->inputString = "";
+                this->writtenString = "";
             }
-            this->inputString = "";
             this->setMode(8);
-            this->writtenString = "";
 
         } else if (mode == "accuracy") {
             float delay = json["delay"].as<float>();
@@ -608,9 +618,12 @@ void SplitFlapWebServer::startWebServer() {
             this->accuracyDelay = (int) (delay * 1000);
             this->accuracyStepSize = stepSize;
             this->lastAccuracyStepTime = 0;
-            this->inputString = "";
+            {
+                std::lock_guard<std::mutex> guard(textLock);
+                this->inputString = "";
+                this->writtenString = "";
+            }
             this->setMode(9);
-            this->writtenString = "";
 
         } else {
             response["message"] = "Unknown mode: " + mode;
