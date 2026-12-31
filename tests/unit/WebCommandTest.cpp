@@ -67,6 +67,17 @@ TEST_F(WebCommandTest, SettingsOnlyTriggerRequiredLifecycleChanges) {
     web->checkRebootRequired();
     EXPECT_EQ(ESP.restarts, 1);
 }
+TEST_F(WebCommandTest, AnEmptiedNumberBoxIsRefusedAndNamed) {
+    auto response = request("/settings", R"({"name":"New","stepsPerRot":""})");
+    EXPECT_EQ(response.status, 400);
+    JsonDocument reply;
+    deserializeJson(reply, response.body);
+    EXPECT_STREQ(reply["errors"]["key"].as<const char *>(), "stepsPerRot");
+    EXPECT_STREQ(reply["message"].as<const char *>(), "stepsPerRot must be a whole number");
+    EXPECT_STREQ(settings.getString("name").c_str(), "Default");
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 0);
+}
 TEST_F(WebCommandTest, SavedPasswordsAreNamedButNeverSent) {
     settings.putString("password", "wifi-secret");
     settings.putString("mqtt_pass", "mqtt-secret");

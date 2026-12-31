@@ -72,6 +72,22 @@ void SplitFlapDisplay::init() {
     maxVel = settings.getFloat("maxVel");
     charSetSize = settings.getInt("charset");
 
+    // Saves are checked now, but an older version could have stored these. Each one stops the
+    // display from starting (a division by zero, a move that never ends, reads past the
+    // character table), so the web page can't be reached to fix it.
+    if (stepsPerRot < 1) {
+        Serial.printf("[WARN] stepsPerRot %d can't be used: using 2048\n", stepsPerRot);
+        stepsPerRot = 2048;
+    }
+    if (! (maxVel >= 2.0f)) {
+        Serial.printf("[WARN] maxVel %.1f can't be used: using %.0f\n", maxVel, MAX_RPM);
+        maxVel = MAX_RPM;
+    }
+    if (charSetSize != 37 && charSetSize != 48) {
+        Serial.printf("[WARN] charset %d can't be used: using 37\n", charSetSize);
+        charSetSize = 37;
+    }
+
     // Wire (Bus 1)
     std::vector<int> wAddrs = settings.getIntVector("wireAddresses");
     std::vector<int> wOffsets = settings.getIntVector("wireOffsets");

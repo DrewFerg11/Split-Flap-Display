@@ -5,6 +5,7 @@
 
 // Enjoy :)
 #include "BackgroundTick.h"
+#include "BoardPins.h"
 #include "JsonSettings.h"
 #include "SplitFlapDisplay.h"
 #include "SplitFlapMqtt.h"
@@ -16,6 +17,13 @@
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include <esp_system.h>
+
+static bool isCharsetSize(int size) {
+    return size == 37 || size == 48;
+}
+
+// What a pin setting must be, as the settings page shows it after the setting's name
+static const char *const USABLE_PIN = "a pin this board can use for I2C";
 
 // clang-format off
 JsonSettings settings = JsonSettings("config", {
@@ -32,26 +40,27 @@ JsonSettings settings = JsonSettings("config", {
     {"password", JsonSetting("")},
     // MQTT Settings
     {"mqtt_server", JsonSetting("")},
-    {"mqtt_port", JsonSetting(1883)},
+    {"mqtt_port", JsonSetting(1883).between(1, 65535)},
     {"mqtt_user", JsonSetting("")},
     {"mqtt_pass", JsonSetting("")},
     // Hardware Settings - Wire (Bus 1)
     {"wireAddresses", JsonSetting({0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27})},
     {"wireOffsets",   JsonSetting({0, 0, 0, 0, 0, 0, 0, 0})},
-    {"sdaPin",        JsonSetting(SDA_PIN)},
-    {"sclPin",        JsonSetting(SCL_PIN)},
+    {"sdaPin",        JsonSetting(SDA_PIN).check(isUsablePin, USABLE_PIN)},
+    {"sclPin",        JsonSetting(SCL_PIN).check(isUsablePin, USABLE_PIN)},
 #ifdef ENABLE_DUAL_I2C
     // Hardware Settings - Wire1 (Bus 2)
     {"wire1Addresses", JsonSetting({0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27})},
     {"wire1Offsets",   JsonSetting({0, 0, 0, 0, 0, 0, 0, 0})},
-    {"sda2Pin",        JsonSetting(SDA2_PIN)},
-    {"scl2Pin",        JsonSetting(SCL2_PIN)},
+    {"sda2Pin",        JsonSetting(SDA2_PIN).check(isUsablePin, USABLE_PIN)},
+    {"scl2Pin",        JsonSetting(SCL2_PIN).check(isUsablePin, USABLE_PIN)},
 #endif
-    {"magnetPosition", JsonSetting(730)},
-    {"displayOffset", JsonSetting(0)},
-    {"stepsPerRot", JsonSetting(2048)},
-    {"maxVel", JsonSetting(15.0f)},
-    {"charset", JsonSetting(37)},
+    {"magnetPosition", JsonSetting(730).between(-5000, 5000)},
+    {"displayOffset", JsonSetting(0).between(-5000, 5000)},
+    // Same limits as a module's own stepsPerRot (ModuleCalibration.cpp)
+    {"stepsPerRot", JsonSetting(2048).between(1000, 5000)},
+    {"maxVel", JsonSetting(15.0f).between(2, 30)}, // moves never go slower than 2 RPM
+    {"charset", JsonSetting(37).check(isCharsetSize, "37 or 48")},
     // Operational States
     {"mode", JsonSetting(0)}
 });
