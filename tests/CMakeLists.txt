@@ -85,6 +85,11 @@ FetchContent_Declare(arduinojson
     URL https://github.com/bblanchon/ArduinoJson/archive/77771d3c07668e01d8f52acb03910c1110bb373f.zip
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(arduinojson)
+# The MQTT code builds its Home Assistant discovery messages with it
+target_include_directories(firmware_mqtt PUBLIC "${arduinojson_SOURCE_DIR}/src")
+target_compile_definitions(firmware_mqtt PUBLIC
+    ARDUINOJSON_ENABLE_ARDUINO_STRING=1 ARDUINOJSON_ENABLE_ARDUINO_STREAM=0
+    ARDUINOJSON_ENABLE_ARDUINO_PRINT=0 ARDUINOJSON_ENABLE_PROGMEM=0)
 
 # Each component target gets its real headers; unrelated boundary stand-ins are
 # kept in a separate include directory from the sketch and MQTT doubles.

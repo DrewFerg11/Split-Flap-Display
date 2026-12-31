@@ -1,4 +1,6 @@
+#include <ArduinoJson.h>
 #include <SplitFlapMqtt.h>
+#include <Version.h>
 #include <WiFi.h>
 #include <gtest/gtest.h>
 #include <limits>
@@ -41,6 +43,44 @@ class MqttSessionTest : public testing::Test {
         return display.lastMessage == message;
     }
 };
+
+constexpr const char *textConfigTopic = "homeassistant/text/splitflap_text_clock/config";
+constexpr const char *sensorConfigTopic = "homeassistant/sensor/splitflap_sensor_clock/config";
+
+// What was published before the messages were built as JSON. Home Assistant has these
+// retained, so an ordinary name must still produce exactly the same text.
+TEST_F(MqttSessionTest, DiscoveryMessagesAreUnchangedForAnOrdinaryName) {
+    mqtt.setup();
+    ASSERT_TRUE(mqtt.isConnected());
+    const std::string device =
+        R"("device":{"identifiers":["splitflap_clock"],"name":"Test clock",)" R"("manufacturer":"SplitFlap","model":"SplitFlap Display","sw_version":")" FIRMWARE_VERSION
+        R"("}})";
+    EXPECT_EQ(
+        transport.retained.at(textConfigTopic),
+        R"({"name":"Display","unique_id":"text_clock","command_topic":"splitflap/clock/set",)" R"("availability_topic":"splitflap/clock/availability","max":8,)" +
+            device
+    );
+    EXPECT_EQ(
+        transport.retained.at(sensorConfigTopic),
+        R"({"name":"Currently Displayed","unique_id":"sensor_clock","state_topic":"splitflap/clock/state",)" R"("availability_topic":"splitflap/clock/availability","entity_category":"diagnostic",)" +
+            device
+    );
+}
+// Joined as text, a quote in the name ended the JSON string early and Home Assistant
+// ignored both messages.
+TEST_F(MqttSessionTest, DiscoveryMessagesSurviveAnyDisplayName) {
+    const std::string name = "Kitchen \"flap\" \\ display\n\t{}";
+    settings.strings["name"] = name;
+    mqtt.setup();
+    ASSERT_TRUE(mqtt.isConnected());
+    for (const char *topic : {textConfigTopic, sensorConfigTopic}) {
+        JsonDocument config;
+        ASSERT_FALSE(deserializeJson(config, transport.retained.at(topic))) << topic;
+        EXPECT_EQ(config["device"]["name"].as<std::string>(), name) << topic;
+        EXPECT_EQ(config["device"]["identifiers"][0].as<std::string>(), "splitflap_clock") << topic;
+        EXPECT_EQ(config["availability_topic"].as<std::string>(), availabilityTopic) << topic;
+    }
+}
 
 class MqttRecoveryTest : public MqttSessionTest, public testing::WithParamInterface<std::tuple<bool, bool>> {
   protected:

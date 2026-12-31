@@ -2,7 +2,19 @@
 
 #include "Version.h"
 
+#include <ArduinoJson.h>
 #include <WiFi.h>
+
+// The device every entity belongs to in Home Assistant
+static void describeDevice(JsonDocument &config, const String &mdns, const String &name) {
+    String id = "splitflap_" + mdns;
+    JsonObject device = config["device"].to<JsonObject>();
+    device["identifiers"].to<JsonArray>().add(id);
+    device["name"] = name;
+    device["manufacturer"] = "SplitFlap";
+    device["model"] = "SplitFlap Display";
+    device["sw_version"] = FIRMWARE_VERSION;
+}
 
 SplitFlapMqtt::SplitFlapMqtt(JsonSettings &settings, WiFiClient &wifiClient)
     : settings(settings), wifiClient(wifiClient), mqttClient(wifiClient), display(nullptr) {}
@@ -73,40 +85,33 @@ void SplitFlapMqtt::connectToMqtt() {
         if (mqttClient.connected()) {
             Serial.println("[MQTT] Connected to broker");
 
-            // clang-format off
             int numModules = display ? display->getNumModules() : 16;
             int wire1Count = display ? display->getWire1Count() : 0;
             int maxLen = wire1Count > 0 ? numModules + 1 : numModules;
-            String payload_text = "{"
-                "\"name\":\"Display\","
-                "\"unique_id\":\"text_" + mdns + "\","
-                "\"command_topic\":\"" + topic_command + "\","
-                "\"availability_topic\":\"" + topic_avail + "\","
-                "\"max\":" + String(maxLen) + ","
-                "\"device\":{"
-                    "\"identifiers\":[\"splitflap_" + mdns + "\"],"
-                    "\"name\":\"" + name + "\","
-                    "\"manufacturer\":\"SplitFlap\","
-                    "\"model\":\"SplitFlap Display\","
-                    "\"sw_version\":\"" FIRMWARE_VERSION "\""
-                "}"
-            "}";
 
-            String payload_sensor = "{"
-                "\"name\":\"Currently Displayed\","
-                "\"unique_id\":\"sensor_" + mdns + "\","
-                "\"state_topic\":\"" + topic_state + "\","
-                "\"availability_topic\":\"" + topic_avail + "\","
-                "\"entity_category\":\"diagnostic\","
-                "\"device\":{"
-                    "\"identifiers\":[\"splitflap_" + mdns + "\"],"
-                    "\"name\":\"" + name + "\","
-                    "\"manufacturer\":\"SplitFlap\","
-                    "\"model\":\"SplitFlap Display\","
-                    "\"sw_version\":\"" FIRMWARE_VERSION "\""
-                "}"
-            "}";
-            // clang-format on
+            // Built as JSON, not by joining text: a quote or backslash in the display's name
+            // used to break both messages, and Home Assistant then ignored the display.
+            JsonDocument textConfig;
+            String textId = "text_" + mdns;
+            textConfig["name"] = "Display";
+            textConfig["unique_id"] = textId;
+            textConfig["command_topic"] = topic_command;
+            textConfig["availability_topic"] = topic_avail;
+            textConfig["max"] = maxLen;
+            describeDevice(textConfig, mdns, name);
+            String payload_text;
+            serializeJson(textConfig, payload_text);
+
+            JsonDocument sensorConfig;
+            String sensorId = "sensor_" + mdns;
+            sensorConfig["name"] = "Currently Displayed";
+            sensorConfig["unique_id"] = sensorId;
+            sensorConfig["state_topic"] = topic_state;
+            sensorConfig["availability_topic"] = topic_avail;
+            sensorConfig["entity_category"] = "diagnostic";
+            describeDevice(sensorConfig, mdns, name);
+            String payload_sensor;
+            serializeJson(sensorConfig, payload_sensor);
 
             mqttClient.subscribe(topic_command.c_str());
             mqttClient.publish(topic_avail.c_str(), "online", true);
